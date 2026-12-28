@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import website design</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 13px/1.45 system-ui, sans-serif; background: var(--figma-color-bg, white); color: var(--figma-color-text, #18181b); }
+  form { display: grid; gap: 8px; }
+  label { font-weight: 600; }
+  textarea, button, input { font: inherit; }
+  textarea { width: 100%; min-height: 112px; padding: 8px; color: inherit; background: var(--figma-color-bg-secondary, #f4f4f5); border: 1px solid var(--figma-color-border, #a1a1aa); border-radius: 4px; }
+  button { justify-self: start; color: var(--figma-color-text-onbrand, white); background: var(--figma-color-bg-brand, #185dcb); padding: 6px 12px; border: 0; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--figma-color-border-brand, #185dcb); outline-offset: 2px; }
+  #status { margin: 0; white-space: pre-line; }
+</style>
+</head>
+<body>
+<form>
+  <label for="file">Design JSON file</label>
+  <input id="file" type="file" accept=".json,application/json">
+  <label for="json">Or paste design JSON</label>
+  <textarea id="json" rows="5" maxlength="8192" spellcheck="false"></textarea>
+  <button type="submit">Create editable design</button>
+  <p id="status" role="status"></p>
+</form>
+<script>
+  const form = document.querySelector("form")
+  const file = document.querySelector("#file")
+  const json = document.querySelector("#json")
+  const button = document.querySelector("button")
+  const status = document.querySelector("#status")
+  let reading = 0
+  file.addEventListener("change", async () => {
+    const current = ++reading
+    const selected = file.files[0]
+    if (!selected) { button.disabled = false; return }
+    button.disabled = true
+    try {
+      if (selected.size > 8192) throw new Error("Choose a JSON file under 8 KB.")
+      const value = await selected.text()
+      if (current !== reading) return
+      json.value = value
+      status.textContent = ""
+    } catch (error) {
+      if (current !== reading) return
+      status.textContent = error.message
+    } finally {
+      if (current === reading) button.disabled = false
+    }
+  })
+  form.addEventListener("submit", (event) => {
+    event.preventDefault()
+    if (button.disabled) return
+    button.disabled = file.disabled = true
+    status.textContent = "Creating your design…"
+    parent.postMessage({ pluginMessage: { type: "import", json: json.value } }, "*")
+  })
+  window.addEventListener("message", ({ source, data }) => {
+    if (source !== parent || !data?.pluginMessage) return
+    const result = data.pluginMessage
+    if (result.type !== "imported" && result.type !== "error") return
+    button.disabled = file.disabled = false
+    status.textContent = result.type === "error"
+      ? result.message
+      : [result.name + " created.", "Browser wrapping and controls are approximated.", ...result.substitutions].join("\n")
+  })
+</script>
+</body>
+</html>

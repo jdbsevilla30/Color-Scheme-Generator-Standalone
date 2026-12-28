@@ -1,0 +1,29 @@
+import "@fontsource-variable/dm-sans"
+import { createRoot } from "react-dom/client"
+import { isLiveFragment } from "./live/fragment"
+import { readViewer, saveViewer } from "./live/client"
+import { readLiveFragment } from "./live/protocol"
+import "./theme.css"
+import "./workspace.css"
+import "./studio.css"
+
+const location = new URL(window.location.href)
+let viewer
+if (isLiveFragment(location.hash)) {
+  viewer = { ...(readLiveFragment(location.hash) ?? { invalid: true }), route: location.pathname + location.search }
+  saveViewer(viewer)
+  location.hash = ""
+  history.replaceState(history.state, "", location)
+} else if (!location.hash) {
+  const stored = readViewer()
+  if (stored?.route === location.pathname + location.search) viewer = stored
+}
+
+const root = createRoot(document.getElementById("root"))
+if (viewer) {
+  const { Viewer } = await import("./live/viewer")
+  root.render(<Viewer link={viewer} />)
+} else {
+  const [{ App }, { TooltipProvider }] = await Promise.all([import("./app"), import("./components/ui/tooltip")])
+  root.render(<TooltipProvider delayDuration={350}><App /></TooltipProvider>)
+}

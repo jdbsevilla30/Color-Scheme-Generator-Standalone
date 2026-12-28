@@ -1,0 +1,259 @@
+import { expect, test } from "@playwright/test"
+import { unzipSync, strFromU8 } from "fflate"
+import { designShareUrl } from "../src/design/sharing.js"
+import { liveUrl, readLiveFragment, secret } from "../src/live/protocol.js"
+import { fixture } from "./fixtures.js"
+
+const origin = "http://127.0.0.1:8788"
+const api = "/api/live/sessions"
+const heading = (page, name) => page.frameLocator("iframe").getByRole("heading", { name })
+const button = (page, name) => page.getByRole("button", { name, exact: true })
+const roomLink = async (page) => {
+  await button(page, "Copy live preview link").click()
+  return page.getByLabel("Link to copy").inputValue()
+}
+
+async function send(request, path, data, { bearer, method = "POST", from = origin } = {}) {
+  return request.fetch(api + path, {
+    method, data,
+    headers: { Origin: from, ...(bearer && { Authorization: "Bearer " + bearer }) },
+  })
+}
+
+test("editor shares to separate mobile and desktop viewers and restores after reload", async ({ page, browser, request }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
+  })
+  await page.goto(designShareUrl(fixture(), origin))
+  await button(page, "Share preview").click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Enable Live Preview").check()
+  await button(dialog, "Start session").click()
+  await expect(dialog.getByText("Connected", { exact: true })).toBeVisible()
+  const href = await roomLink(dialog)
+  const { id, viewer } = readLiveFragment(new URL(href).hash)
+  const path = "/" + id
+  await button(dialog, "Done").click()
+
+  const firstContext = await browser.newContext({ viewport: { width: 320, height: 720 }, colorScheme: "dark" })
+  const secondContext = await browser.newContext()
+  try {
+    const first = await firstContext.newPage()
+    let viewerSocket
+    let gapInjected = false
+    let resync = false
+    await first.routeWebSocket(/\/socket$/, (socket) => {
+      viewerSocket = socket
+      const server = socket.connectToServer()
+      socket.onMessage((message) => {
+        if (JSON.parse(message).type === "resync") resync = true
+        server.send(message)
+      })
+      server.onMessage((message) => {
+        const event = JSON.parse(message)
+        if (event.type === "delta" && !gapInjected) {
+          gapInjected = true
+          socket.send(JSON.stringify({ ...event, baseVersion: event.baseVersion + 1 }))
+        } else socket.send(message)
+      })
+    })
+    await first.goto(href)
+    await expect(first.getByText("Connected", { exact: true })).toBeVisible()
+    expect(new URL(first.url()).hash).toBe("")
+    await expect(first.getByRole("button", { name: "Generate palette" })).toHaveCount(0)
+    await expect(first.locator("html")).toHaveAttribute("data-theme", "dark")
+    expect(await first.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+
+    await page.getByLabel("Template").selectOption("portfolio")
+    await page.getByLabel("Viewport").selectOption("mobile")
+    await page.locator("#heading-font").selectOption("serif")
+    await page.locator("#role-background").selectOption("2")
+    await expect(heading(first, "I build tools for curious people.")).toBeVisible()
+    await expect(first.locator("iframe")).toHaveAttribute("width", "375")
+    await expect(first.frameLocator("iframe").locator("body")).toHaveCSS("background-color", "rgb(166, 146, 220)")
+    await expect(heading(first, "I build tools for curious people.")).toHaveCSS("font-family", "Georgia, serif")
+    expect(resync).toBe(true)
+    await viewerSocket.close({ code: 1011 })
+    await expect(first.getByText("Showing the last received preview.")).toBeVisible()
+    await expect(first.getByText("Connected", { exact: true })).toBeVisible()
+
+    const second = await secondContext.newPage()
+    await second.goto(href)
+    await expect(heading(second, "I build tools for curious people.")).toBeVisible()
+    await second.reload()
+    await expect(second.getByText("Connected", { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel("Template")).toHaveValue("portfolio")
+    await expect(page.getByLabel("Viewport")).toHaveValue("mobile")
+    await expect(heading(first, "I build tools for curious people.")).toBeVisible()
+
+    const join = await send(request, path + "/join", { viewer })
+    const { grant } = await join.json()
+    const denied = await send(request, path + "/artifact", { format: "design.json", copy: false }, { bearer: grant })
+    expect(denied.status()).toBe(403)
+
+    await button(page, "Share preview").click()
+    await expect(dialog.getByText("2 viewers")).toBeVisible()
+    await dialog.getByText("Advanced settings").click()
+    await dialog.getByLabel("Allow HTML and CSS exports").check()
+    await dialog.getByLabel("Allow Figma-compatible Design JSON").check()
+    await dialog.getByLabel("Allow app-provided copy").check()
+    await button(dialog, "Apply live settings").click()
+    await expect(dialog.getByText("Live settings updated.")).toBeVisible()
+    await expect(button(first, "Download Website ZIP")).toBeVisible()
+
+    const response = await send(request, path + "/artifact", { format: "website.zip", copy: false }, { bearer: grant })
+    expect(response.ok()).toBe(true)
+    const zip = unzipSync(new Uint8Array(await response.body()))
+    expect(JSON.parse(strFromU8(zip["design.json"])).template).toBe("portfolio")
+    expect(zip["assets/DM-Sans-OFL.txt"]).toBeTruthy()
+    await dialog.getByLabel("Allow Figma-compatible Design JSON").uncheck()
+    await button(dialog, "Apply live settings").click()
+    await expect(button(first, "Download Website ZIP")).toHaveCount(0)
+    expect((await send(request, path + "/artifact", { format: "website.zip", copy: false }, { bearer: grant })).status()).toBe(403)
+
+    await second.close()
+    await expect(dialog.getByText("1 viewer")).toBeVisible()
+    await dialog.getByLabel("Password").selectOption("set")
+    await dialog.getByLabel("Session password").fill("test preview password")
+    await button(dialog, "Apply live settings").click()
+    await expect(first.getByText("Password required", { exact: true })).toBeVisible()
+    expect((await send(request, path + "/artifact", { format: "index.html", copy: false }, { bearer: grant })).status()).toBe(401)
+    await first.getByLabel("Session password").fill("test preview password")
+    await button(first, "Join session").click()
+    await expect(heading(first, "I build tools for curious people.")).toBeVisible()
+    await first.reload()
+    await expect(first.getByText("Password required", { exact: true })).toBeVisible()
+    await first.getByLabel("Session password").fill("test preview password")
+    await button(first, "Join session").click()
+    await expect(first.getByText("Connected", { exact: true })).toBeVisible()
+
+    await button(dialog, "Revoke link").click()
+    await button(dialog, "Confirm revoke link").click()
+    await expect(first.getByText("Revoked", { exact: true })).toBeVisible()
+    await expect(first.locator("iframe")).toHaveCount(0)
+    await first.goto(href)
+    await expect(first.getByText("Revoked", { exact: true })).toBeVisible()
+    expect((await send(request, path + "/join", { viewer: secret() })).status()).toBe(404)
+  } finally {
+    await firstContext.close()
+    await secondContext.close()
+  }
+})
+
+test("creation retry preserves the snapshot and policy, and access is scoped to each room", async ({ page, request }) => {
+  const credentials = { id: secret(16), owner: secret(), viewer: secret() }
+  const { id, owner, viewer } = credentials
+  const path = "/" + id
+  const body = { ...credentials, state: fixture({ template: "dashboard" }), settings: { html: true } }
+  expect((await send(request, "", body, { from: "https://other.test" })).status()).toBe(403)
+  const preflight = await request.fetch(api, {
+    method: "OPTIONS", headers: { Origin: "http://127.0.0.1:4174", "Access-Control-Request-Method": "POST" },
+  })
+  expect(preflight.status()).toBe(204)
+  expect(preflight.headers()["access-control-allow-origin"]).toBe("http://127.0.0.1:4174")
+  const create = await send(request, "", body)
+  expect(create.status()).toBe(201)
+  const initial = await create.json()
+  const retry = await send(request, "", { ...body, state: fixture(), settings: { figma: true } })
+  expect(await retry.json()).toEqual(initial)
+  expect((await send(request, "", { ...body, owner: secret() })).status()).toBe(404)
+  expect((await send(request, "/" + secret(16) + "/join", { viewer })).status()).toBe(404)
+  expect((await send(request, path + "/settings", { settings: {}, expectedPolicyVersion: 0 }, { bearer: owner, method: "PATCH" })).status()).toBe(409)
+  expect((await send(request, path + "/settings", { settings: {}, expectedPolicyVersion: 1 }, { bearer: viewer, method: "PATCH" })).status()).toBe(404)
+  expect((await send(request, path + "/join", { viewer, extra: "x".repeat(16384) })).status()).toBe(400)
+
+  await page.goto(liveUrl(origin + "?design=malformed", credentials))
+  await expect(heading(page, "Dispatch overview")).toBeVisible()
+  expect((await send(request, path + "/end", {}, { bearer: owner })).ok()).toBe(true)
+  await expect(page.getByText("Session ended", { exact: true })).toBeVisible()
+  expect(await (await send(request, path + "/end", {}, { bearer: owner })).json()).toEqual({ code: "ended" })
+})
+
+test("socket authentication fences old owners and rejects stale revisions", async ({ page, request }) => {
+  const credentials = { id: secret(16), owner: secret(), viewer: secret() }
+  const path = "/" + credentials.id
+  expect((await send(request, "", { ...credentials, state: fixture(), settings: {} })).status()).toBe(201)
+  const { grant } = await (await send(request, path + "/join", { viewer: credentials.viewer })).json()
+  await page.goto(origin + "/test-socket-harness")
+  const open = (name, payload) => page.evaluate(({ name, path, payload }) => {
+    window.sockets ??= {}
+    const socket = new WebSocket("ws://" + location.host + "/api/live/sessions" + path + "/socket")
+    const record = window.sockets[name] = { socket, messages: [], closed: 0 }
+    socket.onopen = () => socket.send(JSON.stringify({ v: 1, ...payload }))
+    socket.onmessage = ({ data }) => record.messages.push(JSON.parse(data))
+    socket.onclose = ({ code }) => { record.closed = code }
+  }, { name, path, payload })
+  const messages = (name) => page.evaluate((key) => window.sockets[key].messages, name)
+  const closed = (name) => page.evaluate((key) => window.sockets[key].closed, name)
+  const frame = (name, payload) => page.evaluate(({ name, payload }) => {
+    window.sockets[name].socket.send(JSON.stringify({ v: 1, ...payload }))
+  }, { name, payload })
+
+  const publish = { type: "publish", baseVersion: 1, requestId: secret(), changes: { viewport: "tablet" } }
+  await open("unauthorized", publish)
+  await expect.poll(() => closed("unauthorized")).toBe(1008)
+  expect(await messages("unauthorized")).toEqual([])
+  await open("viewer", { type: "auth", capability: grant })
+  await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "snapshot", designVersion: 1 }),
+  ]))
+  const [snapshot] = await messages("viewer")
+  expect(Object.keys(snapshot.state.palette)).toEqual(["colors", "roles"])
+  await frame("viewer", publish)
+  await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "error", code: "invalid" }),
+  ]))
+  await open("oldOwner", { type: "auth", capability: credentials.owner })
+  await expect.poll(() => messages("oldOwner")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "snapshot", designVersion: 1 }),
+  ]))
+  await open("owner", { type: "auth", capability: credentials.owner })
+  await expect.poll(() => closed("oldOwner")).toBe(4406)
+  await expect.poll(() => messages("owner")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "snapshot", designVersion: 1 }),
+  ]))
+  await frame("owner", publish)
+  await frame("owner", publish)
+  await expect.poll(async () => (await messages("owner")).filter(({ type }) => type === "ack").length).toBe(2)
+  await frame("owner", { ...publish, requestId: secret(), changes: { template: "portfolio" } })
+  await expect.poll(() => messages("owner")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "error", code: "conflict" }),
+    expect.objectContaining({ type: "snapshot", designVersion: 2 }),
+  ]))
+  expect((await messages("viewer")).filter(({ type }) => type === "delta")).toEqual([
+    expect.objectContaining({ baseVersion: 1, designVersion: 2, changes: { viewport: "tablet" } }),
+  ])
+})
+
+test("a service outage keeps standard sharing and the editor usable", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
+  })
+  await page.route("**/api/live/sessions", (route) => route.fulfill({ status: 503, json: { code: "service_unavailable" } }))
+  await page.goto(designShareUrl(fixture(), origin))
+  await button(page, "Share preview").click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Enable Live Preview").check()
+  await button(dialog, "Start session").click()
+  await expect(dialog.getByRole("alert")).toHaveText(/Live sharing is unavailable/)
+  await button(dialog, "Copy preview link").click()
+  await expect(dialog.getByLabel("Link to copy")).toHaveValue(/\?design=/)
+  await button(dialog, "Done").click()
+  await page.getByLabel("Template").selectOption("dashboard")
+  await expect(heading(page, "Dispatch overview")).toBeVisible()
+})
+
+test("idle sessions expire through the alarm and authenticated joins receive the reason", async ({ page, request }) => {
+  test.setTimeout(75000)
+  const credentials = { id: secret(16), owner: secret(), viewer: secret() }
+  const path = "/" + credentials.id
+  expect((await send(request, "", { ...credentials, state: fixture(), settings: { durationMs: 60000 } })).status()).toBe(201)
+  await page.goto(liveUrl(origin, credentials))
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible()
+  await expect(page.getByText("Expired", { exact: true })).toBeVisible({ timeout: 65000 })
+  await expect(page.locator("iframe")).toHaveCount(0)
+  const expired = await send(request, path + "/join", { viewer: credentials.viewer })
+  expect(expired.status()).toBe(410)
+  expect(await expired.json()).toEqual({ code: "expired" })
+})

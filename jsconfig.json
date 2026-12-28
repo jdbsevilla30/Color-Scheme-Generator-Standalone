@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    },
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2023",
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "skipLibCheck": true,
+    "noUnusedLocals": true
+  },
+  "include": [
+    "src",
+    "vite.config.js",
+    "playwright.config.js",
+    "playwright.live.config.js"
+  ]
+}

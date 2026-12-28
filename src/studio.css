@@ -1,0 +1,84 @@
+:root {
+  --background: #f7f8f3;
+  --foreground: #1c2923;
+  --muted: #e8ede4;
+  --muted-foreground: #4d6054;
+  --popover: #fdfef9;
+  --primary: #24674e;
+  --primary-foreground: #ffffff;
+  --border: #d5ded3;
+  --ring: #24674e;
+  --studio-glow: #deead8;
+  --studio-shadow: 0 12px 32px #213b2311;
+}
+
+:root[data-theme="dark"] {
+  --background: #141c18;
+  --foreground: #eff6ed;
+  --muted: #293a31;
+  --muted-foreground: #b6c7bb;
+  --popover: #1d2a23;
+  --primary: #b8e4c5;
+  --primary-foreground: #182e22;
+  --border: #374b3e;
+  --ring: #b8e4c5;
+  --studio-glow: #233b2d;
+  --studio-shadow: 0 12px 32px #0004;
+}
+
+body {
+  background-image: radial-gradient(ellipse 950px 460px at 12% 0%, var(--studio-glow), transparent);
+  background-repeat: no-repeat;
+}
+
+.site-header {
+  background: color-mix(in srgb, var(--popover) 85%, transparent);
+}
+
+.brand-mark {
+  color: var(--primary);
+}
+
+.main {
+  padding-top: clamp(28px, 6vw, 68px);
+}
+
+.intro {
+  margin-bottom: clamp(18px, 3vw, 30px);
+}
+
+.intro h1 {
+  max-width: 20ch;
+  font-size: clamp(2rem, 5.5vw, 4rem);
+  line-height: 1.02;
+}
+
+.intro p {
+  max-width: 56ch;
+  line-height: 1.55;
+}
+
+.toolbar,
+.palette,
+.site-viewport,
+.preview-settings {
+  border-radius: 16px;
+  box-shadow: var(--studio-shadow);
+}
+
+.toolbar {
+  padding: clamp(12px, 2.2vw, 20px);
+}
+
+.results {
+  margin-top: clamp(24px, 4vw, 44px);
+}
+
+.palette {
+  --swatch-height: clamp(154px, 23vw, 278px);
+}
+
+.preview-section {
+  margin-top: clamp(25px, 4vw, 44px);
+  padding-top: clamp(18px, 3vw, 30px);
+}
