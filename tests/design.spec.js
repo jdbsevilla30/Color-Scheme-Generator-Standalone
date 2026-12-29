@@ -17,6 +17,8 @@ const headings = {
   portfolio: "I build tools for curious people.",
   dashboard: "Dispatch overview",
   storefront: "Paper goods for everyday use.",
+  restaurant: "Seasonal plates, slow evenings.",
+  event: "A one-day forum on open neighborhood data.",
 }
 const preview = (page) => page.frameLocator("iframe")
 const swatch = (page, index) => page.getByRole("button", { name: new RegExp("^Copy color " + index + ":") })
@@ -117,9 +119,15 @@ for (const [template, heading] of Object.entries(headings)) {
       const anchor = await navLink.getAttribute("href")
       await navLink.click()
       await expect.poll(() => page.frames()[1].url()).toMatch(new RegExp(anchor.replace(/[.*+?^$${}()|[\]\\]/g, "\\$&") + "$"))
-      if (template === "saas") {
-        await standalone.getByLabel("Email address").fill("test@example.org")
-        await standalone.getByLabel("Email address").press("Enter")
+      const emailLabel = { saas: "Email address", event: "Your email" }[template]
+      if (emailLabel) {
+        await standalone.getByLabel(emailLabel).fill("test@example.org")
+        await standalone.getByLabel(emailLabel).press("Enter")
+        await expect(standalone).toHaveURL(local + "/")
+      }
+      if (template === "restaurant") {
+        await standalone.getByLabel("Party size (sample)").selectOption("4 guests")
+        await standalone.getByRole("button", { name: "Check a table (sample)" }).click()
         await expect(standalone).toHaveURL(local + "/")
       }
       if (template === "dashboard") {

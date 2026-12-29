@@ -114,11 +114,43 @@ const storefront = page("Paper Route", [["Collection", "collection"], ["About", 
   section("About Paper Route", "about", [text("p", "This sample shop shows a stationery collection. Category controls and bag actions are for demonstration.")]),
 ], "Paper Route · Stationery")
 
+const restaurant = page("Juniper Kitchen", [["Menu", "menu"], ["Visit", "visit"]], [
+  hero("Seasonal plates, slow evenings.", "Juniper Kitchen serves a short menu built around what local growers bring in each week.", [link("See the menu", "#menu", true)]),
+  section("This week’s menu", "menu", [cards("Dishes", [
+    ["Charred greens", "Market greens with toasted seeds and a bright lemon dressing."],
+    ["Slow-roasted squash", "Squash with brown butter, sage, and a spoon of soft cheese."],
+    ["Plum tart", "A thin pastry with roasted plums and a scoop of cream."],
+  ])]),
+  section("Visit us", "visit", [
+    text("p", "Open Wednesday to Sunday, 5 pm to 10 pm. Walk-ins are always welcome at the bar."),
+    select("Party size (sample)", "visit-party", ["2 guests", "4 guests", "6 guests"]),
+    button("Check a table (sample)"),
+  ]),
+], "Juniper Kitchen · Neighborhood restaurant")
+
+const event = page("Field Day Forum", [["Schedule", "schedule"], ["Register", "register"]], [
+  hero("A one-day forum on open neighborhood data.", "Join organizers, researchers, and residents for talks and workshops about the data that shapes local streets.", [link("View the schedule", "#schedule", true)]),
+  section("Schedule", "schedule", [cards("Sessions", [
+    ["9:30 · Opening talk", "Why shared street data matters, and who gets to use it."],
+    ["11:00 · Mapping workshop", "Turn a public spreadsheet into a simple neighborhood map."],
+    ["14:00 · Resident panel", "Neighbors share how they use local data in their own projects."],
+  ])]),
+  section("Register", "register", [
+    stack("form", "Sample registration", [
+      text("p", "Sample only. Your details stay on this page."),
+      input("Your email", "register-email", { type: "email", placeholder: "you@example.com", autocomplete: "off" }),
+      button("Save my seat (sample)", { type: "submit", disabled: "" }),
+    ], { layout: "panel", fill: "surface", stroke: "border" }),
+  ]),
+], "Field Day Forum · Community event")
+
 export const TEMPLATE_MODELS = {
   saas: { title: "Canopy", tree: saas },
   portfolio: { title: "Avery Lin", tree: portfolio },
   dashboard: { title: "Switchyard", tree: dashboard },
   storefront: { title: "Paper Route", tree: storefront },
+  restaurant: { title: "Juniper Kitchen", tree: restaurant },
+  event: { title: "Field Day Forum", tree: event },
 }
 
 export const LAYOUT = {

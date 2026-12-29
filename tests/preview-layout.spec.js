@@ -12,6 +12,7 @@ const presets = [["mobile", 375], ["tablet", 768], ["desktop", 1440]]
 const templates = [
   ["saas", "Canopy"], ["portfolio", "Avery Lin"],
   ["dashboard", "Switchyard"], ["storefront", "Paper Route"],
+  ["restaurant", "Juniper Kitchen"], ["event", "Field Day Forum"],
 ]
 
 test.describe.configure({ mode: "parallel" })
