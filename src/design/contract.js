@@ -1,6 +1,11 @@
 ﻿import { validateSnapshot } from "../lib/snapshots.js"
+import { normalizeGradient } from "../lib/gradients.js"
 import { normalizeHex } from "../lib/palette.js"
-import { buttonTextColor, ROLE_LABELS } from "../lib/preview.js"
+import { AA_NORMAL, UI_CONTRAST, buttonTextColor, contrastRatio, ROLE_LABELS } from "../lib/preview.js"
+import { alternateColors, baseRoleColors, hoverColor, paletteMode } from "../lib/assignment.js"
+import { shadeAt } from "../lib/shades.js"
+import { normalizeCustomizations, UPLOAD_LIMITS } from "./customization.js"
+import { normalizeElementColors } from "./element-colors.js"
 
 export const TEMPLATES = Object.freeze({
   saas: "SaaS landing page",
@@ -9,8 +14,25 @@ export const TEMPLATES = Object.freeze({
   storefront: "E-commerce storefront",
   restaurant: "Restaurant page",
   event: "Event page",
+  cafe: "Café & bakery",
+  "real-estate": "Real estate",
+  travel: "Travel & hospitality",
+  fashion: "Fashion & luxury",
+  "mobile-app": "Mobile app",
+  social: "Social media feed",
+  banking: "Banking dashboard",
+  gaming: "Gaming website",
+  editorial: "Blog & editorial",
+  auth: "Login & registration",
+  pricing: "Pricing & subscriptions",
 })
-export const VIEWPORTS = Object.freeze({ desktop: 1440, tablet: 768, mobile: 375 })
+/** @type {Readonly<Record<string, { width: number, height?: number }>>} */
+export const VIEWPORTS = Object.freeze({
+  "1080p": { width: 1920, height: 1080 },
+  desktop: { width: 1440 },
+  tablet: { width: 768 },
+  mobile: { width: 375 },
+})
 export const COLOR_MODES = Object.freeze({ light: "Light mode", dark: "Dark mode" })
 export const FONTS = Object.freeze({
   dm: { label: "DM Sans", stack: '"DM Sans", Arial, sans-serif', families: ["DM Sans", "Arial"], weights: [400, 500, 600, 700] },
@@ -35,7 +57,9 @@ export const DESIGN_DEFAULTS = {
     body: { font: "dm", weight: 400, scale: "standard", lineHeight: 1.5, letterSpacing: 0 },
   },
 }
-export const DESIGN_JSON_LIMIT = 8192
+// Includes indentation, escaped text, all element colors and 100 swatches.
+// Uploaded images have separate limits. The URL limit stays at 4096.
+export const DESIGN_JSON_LIMIT = 10 * 1024
 
 function record(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -88,12 +112,19 @@ export function normalizeDesign(input) {
   if (!record(typography)) throw new Error("Invalid typography settings.")
   const { heading = {}, body = {} } = typography
   const themes = normalizeThemes(input.themes ?? {})
+  const elementColors = normalizeElementColors(input.elementColors, palette.colors.length)
+  const gradient = normalizeGradient(input.gradient, palette.colors.length)
+  if (input.gradient != null && !gradient?.target) throw new Error("Invalid website gradient.")
   return {
     version: 1,
     palette,
+    ...(input.initialMode !== undefined && { initialMode: choice(input.initialMode, COLOR_MODES, "website mode") }),
     template: choice(template, TEMPLATES, "template"),
     viewport: choice(viewport, VIEWPORTS, "viewport"),
     ...(Object.keys(themes).length > 0 && { themes }),
+    ...(Object.keys(elementColors).length > 0 && { elementColors }),
+    ...(gradient && { gradient }),
+    ...normalizeCustomizations(input),
     typography: {
       heading: normalizeTypography(heading, DESIGN_DEFAULTS.typography.heading),
       body: normalizeTypography(body, DESIGN_DEFAULTS.typography.body),
@@ -101,18 +132,32 @@ export function normalizeDesign(input) {
   }
 }
 
+// Use this allowlist for both public links and live rooms, including server-side
+// exports. Local files, their descriptions and upload controls stay on-device.
+export function sharedDesign(input) {
+  const media = input.media && {
+    logo: input.media.logo, image: input.media.image,
+    overlayEnabled: input.media.overlayEnabled, overlayOpacity: input.media.overlayOpacity,
+  }
+  return normalizeDesign({ ...input, media })
+}
+
 export function parseDesignJson(raw) {
-  if (typeof raw !== "string" || raw.length > DESIGN_JSON_LIMIT) throw new Error("The design JSON exceeds the 8,192-character limit.")
+  const tooLarge = "The design JSON exceeds the size limit."
+  if (typeof raw !== "string" || raw.length > DESIGN_JSON_LIMIT + UPLOAD_LIMITS.logo + UPLOAD_LIMITS.image) throw new Error(tooLarge)
   let input
   try {
     input = JSON.parse(raw)
   } catch {
     throw new Error("Choose or paste a valid design JSON file.")
   }
-  return normalizeDesign(input)
+  const design = normalizeDesign(input)
+  const images = (design.media?.logoUpload?.length ?? 0) + (design.media?.imageUpload?.length ?? 0)
+  if (raw.length - images > DESIGN_JSON_LIMIT) throw new Error(tooLarge)
+  return design
 }
 
-function mix(base, ink, amount) {
+export function mix(base, ink, amount) {
   return "#" + [1, 3, 5].map((index) => {
     const first = Number.parseInt(base.slice(index, index + 2), 16)
     const second = Number.parseInt(ink.slice(index, index + 2), 16)
@@ -120,19 +165,24 @@ function mix(base, ink, amount) {
   }).join("").toUpperCase()
 }
 
-function paletteMode(background) {
-  return buttonTextColor(background) === "#FFFFFF" ? "dark" : "light"
-}
-
 export function designMode({ palette }) {
-  return paletteMode(palette.colors[palette.roles.background])
+  return paletteMode(shadeAt(palette.colors[palette.roles.background], palette.shades?.background))
 }
 
-export function resolveTokens({ colors, roles }, mode, overrides) {
-  const baseColors = Object.fromEntries(
-    Object.entries(roles).map(([role, index]) => [role, colors[index]]),
-  )
-  if (mode && mode !== paletteMode(baseColors.background)) {
+function readableMix(surface, background, ink, start, limit) {
+  for (let percent = start; percent < 100; percent += 4) {
+    const hex = mix(surface, ink, percent / 100)
+    if (Math.min(contrastRatio(hex, surface), contrastRatio(hex, background)) >= limit) return hex
+  }
+  return ink
+}
+
+export function resolveTokens(palette, mode, overrides) {
+  let baseColors = baseRoleColors(palette)
+  const alternate = mode && mode !== paletteMode(baseColors.background)
+  if (alternate && palette.assignment) {
+    baseColors = alternateColors(palette, mode)
+  } else if (alternate) {
     const dark = mode === "dark"
     const base = dark ? "#000000" : "#FFFFFF"
     const ink = dark ? "#FFFFFF" : "#000000"
@@ -142,12 +192,17 @@ export function resolveTokens({ colors, roles }, mode, overrides) {
     baseColors.accent = mix(baseColors.accent, ink, dark ? 0.6 : 0.25)
   }
   const { background, text, surface, accent } = { ...baseColors, ...overrides }
+  const hover = palette.assignment && hoverColor(accent, background, surface)
+  const ring = buttonTextColor(background)
+  const focus = hover && (ring === hover || ring === accent)
+    ? readableMix(surface, background, ring, 72, UI_CONTRAST) : ring
   return {
     background, text, surface, accent,
     "accent-foreground": buttonTextColor(accent),
-    border: mix(surface, text, 0.24),
-    muted: mix(surface, text, 0.85),
-    focus: buttonTextColor(background),
+    ...(hover && { hover, "hover-foreground": buttonTextColor(hover) }),
+    border: palette.assignment ? readableMix(surface, background, text, 24, UI_CONTRAST) : mix(surface, text, 0.24),
+    muted: palette.assignment ? readableMix(surface, background, text, 80, AA_NORMAL) : mix(surface, text, 0.85),
+    focus,
   }
 }
 

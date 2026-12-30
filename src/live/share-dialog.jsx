@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link2 } from "lucide-react"
+import { Share2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -29,6 +29,15 @@ export function ShareDialog({ design, owner }) {
     } catch {
       setManual({ value, live })
       setFeedback("Clipboard unavailable. Select and copy the link below.")
+    }
+  }
+
+  function copyPreview() {
+    setManual(null)
+    try {
+      return copyLink(designShareUrl(design, window.location.href), "Preview link")
+    } catch (error) {
+      setFeedback(error.message)
     }
   }
 
@@ -70,12 +79,13 @@ export function ShareDialog({ design, owner }) {
       setManual(null)
       if (!next) reset()
     }}>
-      <DialogTrigger asChild><Button type="button" variant="outline"><Link2 /> Share preview</Button></DialogTrigger>
+      <DialogTrigger asChild><Button type="button" variant="outline"><Share2 /> Share preview</Button></DialogTrigger>
       <DialogContent closeLabel="Close share settings">
         <DialogTitle className="live-title">Share preview</DialogTitle>
         <DialogDescription className="subtle">Copy the current design or share updates as you edit.</DialogDescription>
         <div className="live-dialog">
-          <Button type="button" variant="outline" onClick={() => copyLink(designShareUrl(design, window.location.href), "Preview link")}>Copy preview link</Button>
+          {(design.media?.logoUpload || design.media?.imageUpload) && <p className="subtle">Preview links and live sessions use preset artwork. Your uploaded images stay on this device.</p>}
+          <Button type="button" variant="outline" onClick={copyPreview}>Copy preview link</Button>
           <label className="live-check"><input type="checkbox" checked={owner.enabled} disabled={!owner.available || active || owner.working} onChange={(event) => owner.setEnabled(event.target.checked)} /> Enable Live Preview</label>
           {!owner.available && <p className="subtle">Live sharing requires a configured live service.</p>}
           {owner.enabled && owner.available && <form onSubmit={submit} className="live-dialog">

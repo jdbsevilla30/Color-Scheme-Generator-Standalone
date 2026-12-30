@@ -8,7 +8,9 @@ function updatePreview({ document, frame }, design) {
   const name = TEMPLATES[design.template]
   document.title = name + " · Live preview"
   frame.title = name + " preview"
-  frame.width = VIEWPORTS[design.viewport]
+  const { width, height } = VIEWPORTS[design.viewport]
+  frame.width = String(width)
+  frame.style.height = height ? height + "px" : "100dvh"
   frame.srcdoc = previewDocument(design)
 }
 
@@ -26,7 +28,7 @@ export function LivePreviewWindow({ design }) {
       return
     }
 
-    const width = VIEWPORTS[design.viewport]
+    const { width } = VIEWPORTS[design.viewport]
     const popup = window.open("about:blank", "_blank", `popup,width=${Math.max(480, width)},height=850`)
     setBlocked(!popup)
     if (!popup) return
@@ -35,7 +37,7 @@ export function LivePreviewWindow({ design }) {
     const { document } = popup
     document.documentElement.lang = "en"
     const style = document.createElement("style")
-    style.textContent = "body { margin: 0; background: #ececee; } iframe { display: block; margin-inline: auto; height: 100dvh; border: 0; }"
+    style.textContent = "body { margin: 0; background: #ececee; } iframe { display: block; margin-inline: auto; border: 0; }"
     document.head.append(style)
 
     const frame = document.createElement("iframe")

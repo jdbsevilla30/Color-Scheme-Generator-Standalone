@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { normalizeDesign } from "../design/contract.js"
+import { sharedDesign } from "../design/contract.js"
 import { api, connect, liveRequest, messages, readOwner, saveOwner } from "./client.js"
 import { changesBetween, secret, TERMINAL } from "./protocol.js"
 
@@ -37,7 +37,7 @@ export function useLiveOwner(design, restoreDesign) {
     timer.current = setTimeout(() => {
       timer.current = null
       if (!acknowledged.current || flight.current) return
-      const state = normalizeDesign(latest.current)
+      const state = sharedDesign(latest.current)
       const changes = changesBetween(acknowledged.current, state)
       if (!Object.keys(changes).length) return
       const requestId = secret()
@@ -71,8 +71,12 @@ export function useLiveOwner(design, restoreDesign) {
       onEvent(event) {
         if (event.type === "snapshot") {
           if (needsRestore.current) {
-            restoreDesign(event.state)
-            latest.current = event.state
+            // Keep an equivalent local session, including its private uploads.
+            const local = latest.current?.palette && sharedDesign(latest.current)
+            if (!local || Object.keys(changesBetween(event.state, local)).length) {
+              restoreDesign(event.state)
+              latest.current = event.state
+            }
             needsRestore.current = false
           }
           revision.current = event.designVersion
@@ -124,7 +128,7 @@ export function useLiveOwner(design, restoreDesign) {
     setStatus("Starting")
     setError("")
     try {
-      await liveRequest("", { id: current.id, owner: current.owner, viewer: current.viewer, state: normalizeDesign(latest.current), settings })
+      await liveRequest("", { id: current.id, owner: current.owner, viewer: current.viewer, state: sharedDesign(latest.current), settings })
       const started = { ...current, active: true }
       remember(started)
       open(started)

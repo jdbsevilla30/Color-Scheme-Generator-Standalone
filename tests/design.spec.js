@@ -96,7 +96,7 @@ for (const [template, heading] of Object.entries(headings)) {
       const local = `http://127.0.0.1:${server.address().port}`
       await context.route("**/*", (route) => route.request().url().startsWith(local + "/") ? route.continue() : route.abort())
       const standalone = await context.newPage()
-      for (const [mode, width] of Object.entries(VIEWPORTS)) {
+      for (const [mode, { width }] of Object.entries(VIEWPORTS)) {
         await page.getByLabel("Viewport").selectOption(mode)
         await expect(page.locator("iframe")).toHaveAttribute("width", String(width))
         await expect(preview(page).getByRole("heading", { name: heading })).toBeVisible()
@@ -107,7 +107,7 @@ for (const [template, heading] of Object.entries(headings)) {
         expect(live).toEqual(exported)
         expect(live.width).toBe(width)
         expect(live.overflow).toBe(false)
-        expect(live.columns).toBe({ desktop: 3, tablet: 2, mobile: 1 }[mode])
+        expect(live.columns).toBe({ "1080p": 3, desktop: 3, tablet: 2, mobile: 1 }[mode])
         expect(live.background).toBe("rgb(251, 249, 255)")
         expect(live.heading[2]).toBe("600")
         expect(live.body[2]).toBe("700")
@@ -218,7 +218,7 @@ test("palette changes, locks, history, contrast and typography share the live de
   await expect(swatch(page, 5)).toHaveAccessibleName("Copy color 5: #E2E8F0")
   await expect(swatch(page, 1)).toHaveAccessibleName("Copy color 1: #000000")
   await page.locator("#role-background").selectOption("0")
-  await expect(page.getByText("1.00:1")).toBeVisible()
+  await expect(page.getByRole("group", { name: /Text contrast/ }).getByText("1.00:1")).toBeVisible()
   await expect(page.getByText("Normal text fails AA")).toBeVisible()
   expect((await metrics(preview(page).locator("body"))).background).toBe("rgb(0, 0, 0)")
   await page.getByRole("button", { name: "Recent palettes" }).click()

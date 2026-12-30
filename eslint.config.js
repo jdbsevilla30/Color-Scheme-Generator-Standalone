@@ -21,7 +21,7 @@ export default [
     rules: { "no-unused-vars": "off" },
   },
   {
-    files: ["tests/**/*.spec.js"],
+    files: ["tests/**/*.spec.js", "tests/fixtures.js", "figma-plugin/ui.js"],
     languageOptions: { globals: globals.browser },
   },
   {

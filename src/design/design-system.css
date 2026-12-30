@@ -1,0 +1,84 @@
+/* Component styles. Apply ds-page to a container to include the page fill. */
+.ds-page, .ds-card, .ds-button, .ds-field, .ds-field input, .ds-notice, .ds-body {
+  box-sizing: border-box;
+  min-width: 0;
+  font: var(--ds-body-weight) var(--ds-body-size)/var(--ds-body-leading) var(--ds-body-font);
+  letter-spacing: var(--ds-body-tracking);
+  overflow-wrap: anywhere;
+}
+.ds-page { color: var(--ds-text); background: var(--ds-page-fill); }
+.ds-hero { color: var(--ds-heading); background: var(--ds-hero-fill); }
+.ds-display, .ds-heading, .ds-subheading {
+  font-family: var(--ds-hero-font);
+  font-weight: var(--ds-hero-weight);
+  line-height: var(--ds-hero-leading);
+  letter-spacing: var(--ds-hero-tracking);
+  overflow-wrap: anywhere;
+}
+.ds-display { font-size: var(--ds-hero-size); }
+.ds-heading { font-size: var(--ds-section-size); }
+.ds-subheading { font-size: var(--ds-card-size); }
+@media (max-width: 639px) {
+  .ds-display { font-size: var(--ds-hero-mobile); }
+}
+.ds-card {
+  display: grid;
+  gap: var(--ds-space-md);
+  padding: var(--ds-space-panel);
+  background: var(--ds-card-fill);
+  color: var(--ds-text);
+  border: var(--ds-border-card) solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  box-shadow: var(--ds-shadow-card);
+}
+.ds-button, .ds-field input {
+  min-height: 42px;
+  max-width: 100%;
+  padding: 8px 12px;
+}
+.ds-button {
+  justify-self: start;
+  cursor: pointer;
+  background: var(--ds-button-fill);
+  color: var(--ds-button-text);
+  padding-inline: var(--ds-button-padding);
+  border: var(--ds-border-button) solid var(--ds-button-border);
+  border-radius: var(--ds-radius-button);
+  box-shadow: var(--ds-shadow-button);
+}
+.ds-button[data-variant="secondary"] {
+  background: var(--ds-secondary);
+  color: var(--ds-on-secondary);
+  border-color: var(--ds-secondary);
+}
+.ds-button:not(:disabled):is(:hover, :focus-visible) {
+  text-decoration: underline;
+  box-shadow: none;
+}
+.ds-button:not([data-variant="secondary"]):not(:disabled):is(:hover, :focus-visible) {
+  color: var(--ds-hover-text);
+  background: var(--ds-button-hover);
+}
+.ds-button:disabled { cursor: default; opacity: .65; }
+.ds-field { display: grid; gap: var(--ds-space-xs); }
+.ds-field input {
+  width: 100%;
+  background: var(--ds-background);
+  color: var(--ds-text);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-control);
+}
+.ds-field input::placeholder { color: var(--ds-muted); opacity: 1; }
+.ds-button:focus-visible, .ds-field input:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 3px;
+}
+.ds-notice {
+  padding: var(--ds-space-sm) var(--ds-space-md);
+  border-radius: var(--ds-radius-control);
+  background: var(--ds-info);
+  color: var(--ds-on-info);
+}
+.ds-notice[data-tone="success"] { background: var(--ds-success); color: var(--ds-on-success); }
+.ds-notice[data-tone="warning"] { background: var(--ds-warning); color: var(--ds-on-warning); }
+.ds-notice[data-tone="error"] { background: var(--ds-error); color: var(--ds-on-error); }

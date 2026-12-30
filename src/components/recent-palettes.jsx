@@ -7,7 +7,7 @@ export function RecentPalettes({ history, onRestore }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" aria-label="Recent palettes"><History /> <span>Recent<span className="history-trigger-suffix"> palettes</span></span></Button>
+        <Button type="button" variant="ghost" aria-label="Recent palettes" title="Recent palettes"><History /> <span className="history-trigger-label">Recent<span className="history-trigger-suffix"> palettes</span></span></Button>
       </DialogTrigger>
       <DialogContent closeLabel="Close recent palettes">
         <DialogTitle asChild><h2 className="pr-10">Recent palettes</h2></DialogTitle>

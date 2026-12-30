@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers"
-import { normalizeDesign } from "../src/design/contract.js"
+import { sharedDesign } from "../src/design/contract.js"
 import { changesBetween, mergeDesign, projection, permits, secret, TOKEN, VERSION, MAX_BYTES, HOUR, MAX_LIFETIME, FLAGS, CLOSE, PING, PONG } from "../src/live/protocol.js"
 import { capabilityDigest, matchesCapability, matchesGrant, issueGrant, matchesPassword, passwordVerifier } from "./credentials.js"
 import { headers, metric, readBody, reply } from "./http.js"
@@ -154,7 +154,7 @@ export class LiveRoom extends DurableObject {
     let design, proposed
     const createdAt = Date.now()
     try {
-      design = normalizeDesign(state)
+      design = sharedDesign(state)
       proposed = settings(body.settings, null, createdAt, createdAt)
     } catch {
       return failure("invalid")

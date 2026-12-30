@@ -1,37 +1,63 @@
-import { useMemo, useRef, useState } from "react"
-import { Check, Expand, X } from "lucide-react"
+import { lazy, Suspense, useMemo, useRef, useState } from "react"
+import { Expand, Eye, Layers, SlidersHorizontal } from "lucide-react"
+import { PreviewContrast } from "@/components/accessibility-tools"
+import { WebsiteContrast } from "@/components/website-contrast"
 import { CustomColor } from "@/components/custom-color"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { ROLE_LABELS, contrastRatio } from "@/lib/preview"
+import { ROLE_LABELS } from "@/lib/preview"
+import { assignColors, baseRoleColors } from "@/lib/assignment"
+import { GRADIENT_TARGETS } from "@/lib/gradients"
+import { previewMode } from "@/lib/contrast"
+import { VISION_MODES } from "@/lib/vision"
 
 import { DesignToolbar, TypographySettings } from "@/components/design-settings"
 import { FullscreenPreview, PreviewFrame } from "@/components/preview-frame"
+import { WebsiteCustomizer } from "@/components/website-customizer"
 import { COLOR_MODES, TEMPLATES, VIEWPORTS, designMode, resolveTokens } from "@/design/contract"
+import { resolvePageSettings } from "@/design/customization"
+import { elementColorCss } from "@/design/element-colors"
+import { TEMPLATE_MODELS } from "@/design/templates"
 import { previewDocument } from "@/design/browser"
+import { gradientTint, previewArtwork } from "@/design/render"
 
-export function InterfacePreview({ design, onRoleChange, onAddRoleColor, onSettings, owner, onShare, onExport, onDownload, feedback }) {
-  const [foreground, setForeground] = useState("text")
-  const [background, setBackground] = useState("background")
-  const [fullscreenMode, setFullscreenMode] = useState(null)
-  const [colorMode, setColorMode] = useState("palette")
-  const { colors, roles } = design.palette
-  const mode = colorMode === "palette" ? designMode(design) : colorMode
-  const source = useMemo(() => previewDocument(design, mode), [design, mode])
-  const frame = useRef(null)
+const DesignSystem = lazy(() => import("./design-system").catch(() => ({
+  default: () => <p role="alert" className="p-5">The design system couldn’t load. Check your connection and reload the editor to try again.</p>,
+})))
+
+export function InterfacePreview({ design, outputDesign, owner, report, onPlacement, liveGradientRef, previewControls, onPreviewChange, onOpenTool, onAssignment, onRoleChange, onAddRoleColor, onSettings, onShare, onExport, onDownload, feedback }) {
+  const { colorMode, vision } = previewControls
+  const [fullscreen, setFullscreen] = useState(false)
+  const [systemTab, setSystemTab] = useState(() => window.location.hash === "#design-system" ? "tokens" : null)
+  const systemOpener = useRef(null)
+  const [customizing, setCustomizing] = useState(() => window.location.hash === "#website-customizer")
+  const [previewHover, setPreviewHover] = useState(false)
+  const customizeButton = useRef(null)
+  const { colors, roles, shades = {} } = design.palette
+  const baseColors = baseRoleColors(design.palette)
+  const mode = previewMode(design, previewControls)
+  // Keep the frame and its sample interactions alive while typing or adjusting styles.
+  const { version, template, palette, typography, themes, media, gradient } = design
+  const { logo, image, logoUpload, imageUpload } = media ?? {}
+  const source = useMemo(() => previewDocument({
+    version, template, palette, typography, themes, media: { logo: "none", image: "none" },
+  }, mode, vision), [version, template, palette, typography, themes, mode, vision])
+  const artwork = useMemo(() => previewArtwork(template, { logo, image, logoUpload, imageUpload }),
+    [template, logo, image, logoUpload, imageUpload])
+  const settings = useMemo(() => resolvePageSettings(TEMPLATE_MODELS[template], design), [design])
+  const colorCss = useMemo(() => elementColorCss(design, vision, previewHover), [design, vision, previewHover])
   const fullscreenButton = useRef(null)
-  const width = VIEWPORTS[design.viewport]
+  const { width, height } = VIEWPORTS[design.viewport]
   const title = TEMPLATES[design.template] + " preview"
-
   const tokens = resolveTokens(design.palette, mode, design.themes?.[mode])
-  const preview = { ...tokens, buttonText: tokens["accent-foreground"] }
-  const ratio = contrastRatio(preview[foreground], preview[background])
-  const buttonRatio = contrastRatio(preview.buttonText, preview.accent)
-
-  function openFullscreen() {
-    const toggle = frame.current?.contentDocument?.getElementById("preview-dark-mode")
-    setFullscreenMode(toggle ? (toggle.checked ? "dark" : "light") : mode)
+  const siteMode = previewControls.siteMode ?? mode
+  const tint = useMemo(() => gradient && gradientTint(design,
+    resolveTokens(design.palette, siteMode, design.themes?.[siteMode])), [design, gradient, siteMode])
+  const frameProps = {
+    source, settings, artwork, colorCss, title, width, gradient, colors, vision, tint, siteMode,
+    onSiteModeChange: next => onPreviewChange({ ...previewControls, siteMode: next === mode ? undefined : next }),
   }
 
   function changeThemeColor(role, value) {
@@ -48,16 +74,67 @@ export function InterfacePreview({ design, onRoleChange, onAddRoleColor, onSetti
     <section className="preview-section" aria-labelledby="preview-title">
       <div className="section-header">
         <div>
-          <h2 id="preview-title">Website preview</h2>
+          <h2 id="preview-title" tabIndex={-1}>Website preview</h2>
+          {gradient && <p className="subtle" role="status">
+            {gradient.target === "buttons" && design.template === "dashboard"
+              ? "This dashboard has no buttons. Your button gradient is saved for other templates."
+              : `${GRADIENT_TARGETS[gradient.target].label} · Gradient included in preview links and website exports.${tint !== "transparent" ? " Tinted for readability." : ""}`}
+          </p>}
         </div>
-        <Button ref={fullscreenButton} type="button" variant="outline" aria-haspopup="dialog" onClick={openFullscreen}><Expand /> Fullscreen</Button>
+        <div className="palette-actions">
+          <Button ref={customizeButton} type="button" variant={customizing ? "outline" : "default"}
+            aria-expanded={customizing} aria-controls="website-customizer" onClick={() => setCustomizing(!customizing)}>
+            <SlidersHorizontal /> Customize website
+          </Button>
+          <Dialog open={!!systemTab} onOpenChange={open => setSystemTab(open ? "tokens" : null)}>
+            <DialogTrigger asChild>
+              <Button type="button" variant="outline"><Layers /> Design system</Button>
+            </DialogTrigger>
+            <DialogContent closeLabel="Close design system" className="system-dialog" onCloseAutoFocus={event => {
+              if (!systemOpener.current) return
+              event.preventDefault()
+              systemOpener.current.focus({ preventScroll: true })
+              systemOpener.current = null
+            }}>
+              <div className="system-heading">
+                <DialogTitle>Design system</DialogTitle>
+                <DialogDescription>{settings.fields.siteName} · {TEMPLATES[template]}</DialogDescription>
+              </div>
+              <Suspense fallback={<p role="status" className="p-5">Loading design system…</p>}>
+                <DesignSystem design={outputDesign} initialTab={systemTab} />
+              </Suspense>
+            </DialogContent>
+          </Dialog>
+          <Button ref={fullscreenButton} type="button" variant="outline" aria-haspopup="dialog" onClick={() => setFullscreen(true)}><Expand /> Fullscreen</Button>
+        </div>
       </div>
 
-      <DesignToolbar {...{ design, onSettings, owner, onShare, onExport, onDownload }} />
+      <DesignToolbar {...{ design, outputDesign, owner, onSettings, onShare, onExport, onDownload, siteMode }} onSystem={(tab, trigger) => {
+        systemOpener.current = trigger
+        setSystemTab(tab)
+      }} onSiteModeChange={frameProps.onSiteModeChange}
+        onAssignment={mode => onAssignment(mode === "auto" ? assignColors(palette) : { ...palette, assignment: mode })} />
+      <WebsiteContrast {...{ design, report, siteMode, onSettings, onAssignment }} />
       {feedback}
-      <PreviewFrame frameRef={frame} {...{ source, title, width }} />
-      {fullscreenMode && <FullscreenPreview source={fullscreenMode === mode ? source : previewDocument(design, fullscreenMode)} {...{ title, width }} onClose={() => {
-        setFullscreenMode(null)
+      {vision !== "none" && (
+        <div className="simulation-notice">
+          <span><Eye aria-hidden="true" /> {VISION_MODES[vision]} simulation · Preview only</span>
+          <Button type="button" size="compact" variant="outline" onClick={() => onPreviewChange({ ...previewControls, vision: "none" })}>
+            Show original colors
+          </Button>
+        </div>
+      )}
+      <div className="website-editor" data-customizing={customizing}>
+        <WebsiteCustomizer open={customizing} design={design} onSettings={onSettings} mode={siteMode}
+          onPlacement={onPlacement} onEditGradient={() => onOpenTool("gradients")} onPreviewHover={setPreviewHover}
+          onClose={() => {
+            setCustomizing(false)
+            customizeButton.current.focus()
+          }} />
+        <PreviewFrame {...frameProps} height={height} liveGradientRef={liveGradientRef} />
+      </div>
+      {fullscreen && <FullscreenPreview frameProps={frameProps} onClose={() => {
+        setFullscreen(false)
         fullscreenButton.current?.focus({ preventScroll: true })
       }} />}
       <div className="preview-grid">
@@ -65,10 +142,15 @@ export function InterfacePreview({ design, onRoleChange, onAddRoleColor, onSetti
         <div className="preview-settings">
           <fieldset className="role-settings">
             <legend>Color roles</legend>
+            <p className="subtle role-note">
+              {design.palette.assignment === "auto"
+                ? "Smart Auto picks swatches and shades for readability. Assigning a swatch to a role switches to Manual."
+                : "Manual keeps your role choices when you generate. Reset to Auto lets the website choose again."}
+            </p>
             <div className="field role-mode">
               <label htmlFor="role-mode">Edit colors for</label>
-              <NativeSelect id="role-mode" value={colorMode} onChange={(event) => setColorMode(event.target.value)}>
-                <option value="palette">Base palette</option>
+              <NativeSelect id="role-mode" value={colorMode} onChange={(event) => onPreviewChange({ ...previewControls, colorMode: event.target.value, siteMode: undefined })}>
+                <option value="palette">Base palette · {COLOR_MODES[designMode(design)]}</option>
                 {Object.entries(COLOR_MODES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </NativeSelect>
             </div>
@@ -77,9 +159,18 @@ export function InterfacePreview({ design, onRoleChange, onAddRoleColor, onSetti
                 <div className="field" key={role}>
                   <label htmlFor={`role-${role}`}>{label}</label>
                   {colorMode === "palette" ? (
-                    <NativeSelect id={`role-${role}`} value={roles[role]} onChange={(event) => onRoleChange(role, Number(event.target.value))} className="hex">
-                      {colors.map((color, index) => <option key={index} value={index}>{index + 1} · {color}</option>)}
-                    </NativeSelect>
+                    <>
+                      <div className="color-select">
+                        <i aria-hidden="true" style={{ background: baseColors[role] }} />
+                        <NativeSelect id={`role-${role}`} value={shades[role] ? "shade" : roles[role]} className="hex"
+                          aria-describedby={shades[role] ? role + "-shade" : undefined}
+                          onChange={(event) => onRoleChange(role, Number(event.target.value))}>
+                          {shades[role] && <option disabled value="shade">{baseColors[role]}</option>}
+                          {colors.map((color, index) => <option key={index} value={index}>{index + 1} · {color}</option>)}
+                        </NativeSelect>
+                      </div>
+                      {shades[role] && <span className="subtle" id={role + "-shade"}>Shade {shades[role]} of swatch {roles[role] + 1}</span>}
+                    </>
                   ) : (
                     <div className="role-color">
                       <Input id={`role-${role}`} type="color" value={tokens[role].toLowerCase()} onChange={(event) => changeThemeColor(role, event.target.value)} />
@@ -91,44 +182,13 @@ export function InterfacePreview({ design, onRoleChange, onAddRoleColor, onSetti
             </div>
             {colorMode === "palette" && <CustomColor colorCount={colors.length} onAdd={onAddRoleColor} assignRole />}
             {colorMode !== "palette" && design.themes?.[mode] && (
-              <Button className="role-action" type="button" variant="outline" size={null} onClick={resetThemeColors}>Reset {COLOR_MODES[mode].toLowerCase()} colors</Button>
+              <Button className="role-action" type="button" variant="outline" size="compact" onClick={resetThemeColors}>Reset {COLOR_MODES[mode].toLowerCase()} colors</Button>
             )}
           </fieldset>
 
-          <fieldset className="contrast-settings">
-            <legend>Text contrast ({COLOR_MODES[mode].toLowerCase()})</legend>
-            <div className="settings-grid">
-              <div className="field">
-                <label htmlFor="contrast-foreground">Foreground</label>
-                <NativeSelect id="contrast-foreground" value={foreground} onChange={(event) => setForeground(event.target.value)}>
-                  {Object.entries({ ...ROLE_LABELS, buttonText: "Button text" }).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
-                </NativeSelect>
-              </div>
-              <div className="field">
-                <label htmlFor="contrast-background">Against</label>
-                <NativeSelect id="contrast-background" value={background} onChange={(event) => setBackground(event.target.value)}>
-                  {Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
-                </NativeSelect>
-              </div>
-            </div>
-            <div className="contrast-output" aria-live="polite">
-              <div className="contrast-summary">
-                <strong>{ratio.toFixed(2)}:1</strong>
-                <span className="hex subtle">{preview[foreground]} on {preview[background]}</span>
-              </div>
-              <div className="contrast-results">
-                <ContrastResult text="Normal text" passed={ratio >= 4.5} />
-                <ContrastResult text="Large text" passed={ratio >= 3} />
-              </div>
-            </div>
-            <p className="subtle button-contrast">Button text <span className="hex">{preview.buttonText}</span> on <span className="hex">{preview.accent}</span> · {buttonRatio.toFixed(2)}:1</p>
-          </fieldset>
+          <PreviewContrast design={design} preview={previewControls} onChange={onPreviewChange} onReview={() => onOpenTool("accessibility")} />
         </div>
       </div>
     </section>
   )
-}
-
-function ContrastResult({ text, passed }) {
-  return <span data-passes={passed}>{passed ? <Check aria-hidden="true" /> : <X aria-hidden="true" />}{text} {passed ? "passes AA" : "fails AA"}</span>
 }
