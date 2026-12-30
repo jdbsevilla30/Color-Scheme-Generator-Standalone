@@ -7,7 +7,7 @@ const PREVIEW_HEIGHT = 600
 export function SiteViewport({ design, deterrents }) {
   const viewport = useRef(null)
   const frame = useRef(null)
-  const width = VIEWPORTS[design.viewport]
+  const { width, height = PREVIEW_HEIGHT } = VIEWPORTS[design.viewport]
   const [available, setAvailable] = useState(width)
   const source = useMemo(() => previewDocument(design), [design])
   const scale = Math.max(0.7, Math.min(1, available / width))
@@ -53,14 +53,14 @@ export function SiteViewport({ design, deterrents }) {
   }, [deterrents])
 
   return <div ref={viewport} className="site-viewport live-site-viewport" tabIndex={0} role="region" aria-label="Scrollable website preview">
-    <div className="site-viewport-stage" style={{ width: width * scale, height: PREVIEW_HEIGHT * scale }}>
+    <div className="site-viewport-stage" style={{ width: width * scale, height: height * scale }}>
       <iframe
         ref={frame}
         title={TEMPLATES[design.template] + " preview"}
         sandbox={deterrents?.contextMenu || deterrents?.shortcuts ? "allow-same-origin" : ""}
         referrerPolicy="no-referrer"
         width={width}
-        height={PREVIEW_HEIGHT}
+        height={height}
         srcDoc={source}
         style={{ transform: `scale(${scale})` }}
       />

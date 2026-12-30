@@ -1,23 +1,40 @@
-﻿# Color Scheme Generator for Figma Design
+# Color Scheme Generator for Figma Design
 
-From the repository root, run `npm ci` and `npm run build:figma`. The local plugin is in `figma-plugin/dist`. In the Figma desktop app, open an editable Figma Design file. From the Plugins menu, choose **Development → Import plugin from manifest** and select `figma-plugin/dist/manifest.json`. Run **Color Scheme Generator** from Development. The manifest identifies this local development build. Use a Figma-assigned ID for publishing. [Figma development plugin setup](https://help.figma.com/hc/en-us/articles/360042786733-Create-a-classic-plugin-for-development)
+Import the website shown in the generator into an editable Figma file. The plugin runs locally and its manifest disables network access.
 
-In the website workspace, select a template and viewport. Choose **Export design → Copy Design JSON**, or extract `design.json` from the downloaded website ZIP. Paste the JSON or select the file in the plugin and choose **Create editable design**. Import runs locally. The plugin selects the new frame and places its component masters to the right.
+## Install from the generator
 
-The page frame uses the saved width of 1440, 768, or 375 px. Each import creates a local collection of semantic color variables and named text styles. The design uses editable text, nested Auto Layout frames, and component instances for recurring cards, buttons, and controls. Text overrides preserve the sample copy. The UI reports any font family or weight substitutions.
+1. In **Website preview**, choose **Export design → Export to Figma…**. Select **Download Figma plugin** and extract `figma-plugin.zip` to a folder you can keep.
+2. Open the Figma desktop app. In **Plugins → Development → Import plugin from manifest**, select the extracted `manifest.json`. Keep `main.js` and `ui.html` beside it. Figma also has a [guide to local development plugins](https://help.figma.com/hc/en-us/articles/360042786733-Create-a-classic-plugin-for-development).
+3. In the generator, choose the template, viewport and website theme. Choose **Download Design JSON** or **Copy Design JSON**. The website ZIP contains the same `design.json`. The separate `tokens.json` in the design system ZIP has no page layout.
+4. Open a Figma Design file you can edit. Run **Plugins → Development → Color Scheme Generator**, choose the JSON file or paste its contents, then select **Create editable design**.
 
-## Browser differences
+The JSON can include resized logo and hero images. Importing creates layers containing those images in the destination file. Check who has access to that file before importing private artwork.
 
-- The browser uses a responsive grid, flexible content widths, and browser line wrapping. Figma uses a fixed width, explicit Auto Layout rows, and approximated text widths. Reimport at another preset to see that preset in Figma.
-- Figma uses the installed or available font styles. Text metrics, line wrapping, browser antialiasing, and CSS effects can differ. The viewport is a layout width in Figma, with enough height for the full page.
-- The stationery previews use editable paper shapes in Figma. They share a common shape in the product component. Browser-specific proportions, focus outlines, and control states are approximated.
-- Forms, links, filters, and store actions are static representations in Figma. The sample website uses native HTML controls.
+## What to expect
 
-## Editor smoke test
+- A new Auto Layout frame at 375, 768, 1440 or 1920 px grows vertically with the content. The plugin selects the frame and places a component library beside it. Repeating the import creates a separate copy. Use **Undo** to revert an import.
+- The library contains primary and secondary buttons, a text input, a card and four status notices. Matching page elements are instances. Edit the source components or change the text on an instance.
+- Local [color variables and modes](https://developers.figma.com/docs/plugins/api/VariableCollection/) start in the website theme. If a second mode is unavailable, the plugin puts alternate colors in a separate group and reports this in the import window. Spacing and radius variables control shared dimensions.
+- The plugin creates local text styles for the active viewport. It reports [font substitutions](https://developers.figma.com/docs/plugins/working-with-text/) when an exact match is unavailable. Install the selected families before import for the closest match.
+- Preset graphics become vector layers. The plugin prepares uploaded graphics as [PNG image fills](https://developers.figma.com/docs/plugins/api/properties/figma-createimage/). Tint on an uploaded logo is baked into its pixels.
+- This is a static layout. Browser wrapping, image cropping, gradient geometry, shadows and controls can differ. Switching variable modes updates bound colors. Reimport after changing templates, viewport, gradient or artwork in the generator.
 
-1. Import each of the six website exports. Check the selected frame width and named layer hierarchy. Import the same template at both another desktop or tablet width and at 375 px.
-2. Edit a heading and change an Auto Layout gap. In the local variable collection, change **accent** and check the bound button. Change a compatible component’s padding on the component shelf and check its instances.
-3. Import a design with a weight or family unavailable in the editor. Check the substitution in the plugin and inspect the linked text style.
-4. Import an invalid JSON object. Check that the previous design and resources are still present and that a new frame was not created. Undo a successful import and check that its frame, component shelf, variables, and styles are removed together.
+## Build from the repository
 
-The repository tests the plugin model and adapter against the shared export fixtures and a mock Figma API. The Figma desktop smoke test requires an editable Design file in the desktop app.
+Run these commands from the repository root.
+
+```sh
+npm ci
+npm run build:figma
+```
+
+Import `figma-plugin/dist/manifest.json` from the generated folder. Rebuild after editing the plugin. The source manifest in `figma-plugin/` points to modules that need bundling first.
+
+`npm run dev` serves the downloadable archive at `/figma-plugin.zip`. `npm run build` writes `dist/figma-plugin.zip` for static hosts. Both use the same build function as the standalone plugin.
+
+## Verify an import
+
+Run `npm test` for the adapter tests and `npm run test:browser` for the plugin archive, import window and template checks. These checks use a simulated Figma API.
+
+For a desktop check, import a design with a custom heading and a logo in a disposable Figma file. Inspect the selected frame width, edit the heading, change a bound color and check the component instances. Undo the import and confirm that the existing artwork is intact.

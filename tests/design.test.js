@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 import { unzipSync, strFromU8 } from "fflate"
-import { DESIGN_DEFAULTS, TEMPLATES, VIEWPORTS, normalizeDesign, parseDesignJson, resolveTokens, textMetrics } from "../src/design/contract.js"
+import { DESIGN_DEFAULTS, DESIGN_JSON_LIMIT, TEMPLATES, VIEWPORTS, normalizeDesign, parseDesignJson, resolveTokens, textMetrics } from "../src/design/contract.js"
 import { exportFiles } from "../src/design/exports.js"
 import { FONT_PATH, fontFace } from "../src/design/render.js"
 import { ENCODED_DESIGN_LIMIT, designShareUrl, readSharedDesign } from "../src/design/sharing.js"
@@ -44,7 +44,7 @@ test("invalid values fail before rendering or exporting", () => {
   }
   assert.throws(() => fontFace("../bad.woff2"))
   assert.throws(() => parseDesignJson("{"))
-  assert.throws(() => parseDesignJson(" ".repeat(8193)), /limit/)
+  assert.throws(() => parseDesignJson(JSON.stringify(fixture()) + " ".repeat(DESIGN_JSON_LIMIT)), /limit/)
 })
 
 test("semantic colors and responsive text metrics resolve deterministically", () => {
@@ -87,12 +87,20 @@ test("design and legacy URLs round-trip with precedence, limits, and recovery", 
   }
 })
 
+test("website CSS matches the browser copy field on both Windows and Unix checkouts", () => {
+  const unix = stylesheet.replaceAll("\r\n", "\n")
+  const windows = unix.replaceAll("\n", "\r\n")
+  const copied = exportFiles(fixture(), unix)["styles.css"]
+  assert.equal(exportFiles(fixture(), windows)["styles.css"], copied)
+  assert.ok(!copied.includes("\r"))
+})
+
 test("all ZIP artifacts match their copy output and import into the Figma model at each width", () => {
   const fontBytes = new Uint8Array([1, 2, 3])
   const fontLicense = "Example test license"
   const layers = (item) => [item, ...(item.children ?? []).flatMap(layers)]
   for (const template of Object.keys(TEMPLATES)) {
-    for (const [viewport, width] of Object.entries(VIEWPORTS)) {
+    for (const [viewport, { width }] of Object.entries(VIEWPORTS)) {
       const design = fixture({ template, viewport })
       const files = exportFiles(design, stylesheet)
       const zip = unzipSync(zipWebsite(design, stylesheet, { fontBytes, fontLicense }))

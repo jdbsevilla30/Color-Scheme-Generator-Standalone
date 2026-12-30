@@ -3,9 +3,10 @@
 Build color palettes, test them in responsive website previews, and export themes for web projects or Figma. The workspace uses React, shadcn/ui, Tailwind CSS v4, and Vite.
 
 - Generate 1–100 colors using seven harmonies. Edit, lock, add, and remove swatches, or extract colors from a local image.
-- Assign semantic color roles, check contrast, and preview six website templates with custom typography in light and dark modes.
-- Restore recent palettes, share palette and design links, or export a website ZIP, Design JSON, and Tailwind or shadcn/ui theme CSS.
-- Open a separate preview window, or use Cloudflare Workers for live viewer sessions with optional passwords and owner-controlled exports.
+- Explore shade scales and linear, radial or mesh gradients. Use Smart Auto or assign colors manually. Check contrast and simulate color vision differences.
+- Customize 17 website templates in light and dark modes. Edit copy, typography, artwork, spacing, controls and individual element colors. Preview at 375, 768, 1440 or 1920 × 1080 pixels.
+- Reopen saved sessions and recent palettes. Share a snapshot, open a local preview window or invite live viewers with optional passwords and owner-controlled exports.
+- Download a responsive website, a design system with React components, a PNG or PDF brand kit, or a local Figma plugin and editable Design JSON.
 
 ## Install and develop
 
@@ -17,6 +18,21 @@ npm run dev
 ```
 
 Open the URL printed by Vite. Palette generation uses [The Color API](https://www.thecolorapi.com/) over the network without an API key. Image extraction, saved palettes, link encoding, previews, and static exports run in the browser. The standard workspace requires no environment configuration. Use HTTPS or localhost for clipboard access.
+
+## Save, share and export
+
+**Sessions** saves up to 30 visits in this browser, including the generator, website settings and resized uploads. A shared link opens its own design. After an edit, reloading resumes the saved work if browser storage is available. **Recent palettes** keeps up to 12 palettes separately.
+
+**Copy preview link** includes the website text, colors and layout. **Open live preview** follows edits in a local window. **Share preview** can start a remote session when the live service is configured. While sharing, switching to a different saved session also updates the viewers. End the live session before opening private work.
+
+Preview links and remote viewers use preset artwork. Uploaded files and image descriptions stay out of links, live updates and viewer downloads. The editor's own website ZIP and Design JSON include resized uploads, so review those files before sharing them.
+
+| In Website preview | What you get |
+| --- | --- |
+| **Export design** | Website ZIP with HTML, CSS, Design JSON and Tailwind v4 and shadcn/ui themes, or a copy of an individual file |
+| **Design system → Tokens** or **Components** | Both themes, color and size tokens, reusable React components, CSS, Tailwind v4 utilities and an offline example in the system ZIP |
+| **Design system → Brand kit** | A palette, typography and example layouts in PNG or PDF |
+| **Design system → Figma** | A plugin ZIP and the page layout in `design.json` |
 
 ## Production build
 
@@ -37,7 +53,7 @@ Open `http://127.0.0.1:8787/`. In **Share preview**, enable **Live Preview**, st
 
 ### Figma integration
 
-Run `npm run build:figma` and import `figma-plugin/dist/manifest.json` as a development plugin in Figma Desktop. Use exported Design JSON to create editable frames, styles, and variables. [Figma plugin setup and testing](figma-plugin/README.md)
+Extract the plugin ZIP from **Design system → Figma**, or run `npm run build:figma` to build it in `figma-plugin/dist/`. Import `manifest.json` as a development plugin in Figma Desktop. Load `design.json` to create editable frames, components, styles and variables. See [Figma plugin setup and testing](figma-plugin/README.md).
 
 ## Verification
 
@@ -57,8 +73,8 @@ The type check covers the frontend, shared browser modules, and build and Playwr
 | Path | Contents |
 | --- | --- |
 | `src/components/` | React workspace and shadcn/ui components |
-| `src/lib/` | Palette generation, local image extraction, contrast, and snapshots |
-| `src/design/` | Shared website templates, rendering, and exports |
+| `src/lib/` | Color tools, image processing, accessibility checks and local sessions |
+| `src/design/` | Templates, shared design data, website rendering, design system and brand kit exports |
 | `src/live/` and `worker/` | Live collaboration client and Cloudflare service |
 | `figma-plugin/` | Editable Figma import |
 | `tests/` | Unit tests and Chromium integration suites |

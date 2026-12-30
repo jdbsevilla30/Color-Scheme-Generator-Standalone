@@ -6,6 +6,8 @@ import { readLiveFragment } from "./live/protocol"
 import "./theme.css"
 import "./workspace.css"
 import "./studio.css"
+import "./color-tools.css"
+import "./website-customizer.css"
 
 const location = new URL(window.location.href)
 let viewer

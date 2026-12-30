@@ -20,51 +20,10 @@
   <label for="file">Design JSON file</label>
   <input id="file" type="file" accept=".json,application/json">
   <label for="json">Or paste design JSON</label>
-  <textarea id="json" rows="5" maxlength="8192" spellcheck="false"></textarea>
+  <textarea id="json" rows="5" spellcheck="false" placeholder="Paste design.json from the Figma tab or website ZIP" required></textarea>
   <button type="submit">Create editable design</button>
   <p id="status" role="status"></p>
 </form>
-<script>
-  const form = document.querySelector("form")
-  const file = document.querySelector("#file")
-  const json = document.querySelector("#json")
-  const button = document.querySelector("button")
-  const status = document.querySelector("#status")
-  let reading = 0
-  file.addEventListener("change", async () => {
-    const current = ++reading
-    const selected = file.files[0]
-    if (!selected) { button.disabled = false; return }
-    button.disabled = true
-    try {
-      if (selected.size > 8192) throw new Error("Choose a JSON file under 8 KB.")
-      const value = await selected.text()
-      if (current !== reading) return
-      json.value = value
-      status.textContent = ""
-    } catch (error) {
-      if (current !== reading) return
-      status.textContent = error.message
-    } finally {
-      if (current === reading) button.disabled = false
-    }
-  })
-  form.addEventListener("submit", (event) => {
-    event.preventDefault()
-    if (button.disabled) return
-    button.disabled = file.disabled = true
-    status.textContent = "Creating your design…"
-    parent.postMessage({ pluginMessage: { type: "import", json: json.value } }, "*")
-  })
-  window.addEventListener("message", ({ source, data }) => {
-    if (source !== parent || !data?.pluginMessage) return
-    const result = data.pluginMessage
-    if (result.type !== "imported" && result.type !== "error") return
-    button.disabled = file.disabled = false
-    status.textContent = result.type === "error"
-      ? result.message
-      : [result.name + " created.", "Browser wrapping and controls are approximated.", ...result.substitutions].join("\n")
-  })
-</script>
+<!-- script -->
 </body>
 </html>

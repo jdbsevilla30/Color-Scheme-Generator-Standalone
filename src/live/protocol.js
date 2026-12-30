@@ -1,4 +1,4 @@
-import { normalizeDesign } from "../design/contract.js"
+import { sharedDesign } from "../design/contract.js"
 import { isLiveFragment } from "./fragment.js"
 
 export const VERSION = 1
@@ -9,7 +9,8 @@ export const PING = '{"v":1,"type":"ping"}'
 export const PONG = '{"v":1,"type":"pong"}'
 export const TOKEN = /^[a-f0-9]{48}$/
 export const ROOM = /^[a-f0-9]{32}$/
-export const GROUPS = ["palette", "template", "viewport", "typography", "themes"]
+const OPTIONAL_GROUPS = ["themes", "content", "media", "appearance", "elementColors", "gradient", "initialMode"]
+export const GROUPS = ["palette", "template", "viewport", "typography", ...OPTIONAL_GROUPS]
 export const FLAGS = {
   html: "Allow HTML and CSS exports",
   figma: "Allow Figma-compatible Design JSON",
@@ -41,18 +42,30 @@ export function permits(policy, format, copy = false) {
 }
 
 export function projection(design) {
-  const { colors, roles } = design.palette
-  return { version: design.version, palette: { colors, roles }, template: design.template, viewport: design.viewport, typography: design.typography, ...(design.themes && { themes: design.themes }) }
+  const { version, palette, ...visual } = sharedDesign(design)
+  const { colors, roles } = palette
+  const mapping = "assignment" in palette ? { assignment: palette.assignment, shades: palette.shades } : {}
+  return { version, palette: { colors, roles, ...mapping }, ...visual }
 }
 
 export function changesBetween(previous, next) {
   return Object.fromEntries(GROUPS.filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(next[key])).map((key) => [key, next[key] ?? null]))
 }
 
+// A null group removes a previous override. Viewer snapshots deliberately
+// omit editor metadata and cannot pass through full palette validation.
+export function applyChanges(state, changes) {
+  const next = { ...state, ...changes }
+  for (const key of OPTIONAL_GROUPS) {
+    if (changes[key] === null) delete next[key]
+  }
+  return next
+}
+
 export function mergeDesign(state, changes) {
   if (!changes || typeof changes !== "object" || Array.isArray(changes) ||
       !Object.keys(changes).length || !Object.keys(changes).every((key) => GROUPS.includes(key))) throw new Error("Invalid changes")
-  return normalizeDesign({ ...state, ...changes })
+  return sharedDesign(applyChanges(state, changes))
 }
 
 export function liveUrl(location, { id, viewer }) {

@@ -8,7 +8,7 @@ const viewports = [
   [768, 1024], [820, 1180], [1024, 900],
   [1280, 800], [1440, 900], [1920, 1080], [2560, 1440],
 ]
-const presets = [["mobile", 375], ["tablet", 768], ["desktop", 1440]]
+const presets = [["mobile", 375], ["tablet", 768], ["desktop", 1440], ["1080p", 1920, 1080]]
 const templates = [
   ["saas", "Canopy"], ["portfolio", "Avery Lin"],
   ["dashboard", "Switchyard"], ["storefront", "Paper Route"],
@@ -17,7 +17,7 @@ const templates = [
 
 test.describe.configure({ mode: "parallel" })
 
-async function verifyEmbedded(page, browserWidth, simulatedWidth, title) {
+async function verifyEmbedded(page, browserWidth, simulatedWidth, title, simulatedHeight) {
   await expect.poll(() => page.evaluate(({ browserWidth, simulatedWidth, title }) => {
     const panel = document.querySelector("#website-viewport")
     const frame = panel.querySelector("iframe")
@@ -32,6 +32,7 @@ async function verifyEmbedded(page, browserWidth, simulatedWidth, title) {
     const frameHeight = frame.contentWindow.innerHeight
     return {
       viewport: [innerWidth, frame.contentWindow.innerWidth, site.documentElement.scrollWidth],
+      height: frameHeight,
       pageFits: document.documentElement.scrollWidth <= browserWidth,
       aligned: [toolbar, controls].every(({ left, right }) =>
         Math.abs(left - bounds.left) < 1 && Math.abs(right - bounds.right) < 1),
@@ -45,12 +46,13 @@ async function verifyEmbedded(page, browserWidth, simulatedWidth, title) {
     }
   }, { browserWidth, simulatedWidth, title })).toEqual({
     viewport: [browserWidth, simulatedWidth, simulatedWidth],
+    height: simulatedHeight ?? expect.any(Number),
     pageFits: true,
     aligned: true,
     frameFits: true,
     contentFits: true,
     headerVisible: true,
-    overflow: "hidden",
+    overflow: simulatedHeight ? "visible" : "hidden",
   })
 }
 
@@ -98,10 +100,10 @@ for (const [width, height] of viewports) {
 
       for (const [template, title] of templates) {
         await page.locator("#design-template").selectOption(template)
-        for (const [preset, simulatedWidth] of presets) {
+        for (const [preset, simulatedWidth, simulatedHeight] of presets) {
           await test.step(`${template}, ${preset}`, async () => {
             await page.locator("#design-viewport").selectOption(preset)
-            await verifyEmbedded(page, width, simulatedWidth, title)
+            await verifyEmbedded(page, width, simulatedWidth, title, simulatedHeight)
             await open.scrollIntoViewIfNeeded()
             const layout = () => page.locator(".preview-section").evaluate(el => {
               const { left, width } = el.getBoundingClientRect()
@@ -114,7 +116,7 @@ for (const [width, height] of viewports) {
             await expect(dialog).toBeHidden()
             await expect(open).toBeFocused()
             expect(await layout()).toEqual(before)
-            await verifyEmbedded(page, width, simulatedWidth, title)
+            await verifyEmbedded(page, width, simulatedWidth, title, simulatedHeight)
           })
         }
       }
@@ -178,11 +180,34 @@ test("long content scrolls with the editor and Escape closes the fullscreen view
   await expect(page.getByRole("button", { name: "Fullscreen", exact: true })).toBeFocused()
 })
 
-test("custom theme and typography survive sharing and website export", async ({ page, context }) => {
+test("1080p keeps a fixed frame for long pages and switching back restores automatic height", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto(url)
+  const viewport = page.getByRole("combobox", { name: "Viewport" })
+  await expect(viewport).toHaveValue("desktop")
+  await page.locator("#design-template").selectOption("storefront")
+  await viewport.selectOption({ label: "1080p · 1920×1080" })
+  await page.locator("#heading-scale").selectOption("generous")
+  await page.locator("#body-scale").selectOption("generous")
+  const frame = page.locator("#website-viewport iframe")
+  const site = frame.contentFrame()
+  const root = site.locator("html")
+  await expect.poll(() => root.evaluate(el => el.scrollHeight)).toBeGreaterThan(1080)
+  expect(await frame.evaluate(el => [el.contentWindow.innerWidth, el.contentWindow.innerHeight])).toEqual([1920, 1080])
+  await frame.hover()
+  await page.mouse.wheel(0, 400)
+  await expect.poll(() => root.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  await expect(site.locator("footer")).toBeInViewport()
+
+  await viewport.selectOption("desktop")
+  await verifyEmbedded(page, 375, 1440, "Paper Route")
+})
+
+test("1080p, custom theme and typography survive sharing and website export", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"])
   await page.goto(url)
   await page.locator("#design-template").selectOption("portfolio")
-  await page.locator("#design-viewport").selectOption("tablet")
+  await page.locator("#design-viewport").selectOption("1080p")
   await page.locator("#heading-font").selectOption("serif")
   await page.locator("#role-mode").selectOption("dark")
   await page.locator("#role-background").fill("#15243a")
@@ -195,7 +220,7 @@ test("custom theme and typography survive sharing and website export", async ({ 
   const link = await page.evaluate(() => navigator.clipboard.readText())
   await page.goto(link)
   await expect(page.locator("#design-template")).toHaveValue("portfolio")
-  await expect(page.locator("#design-viewport")).toHaveValue("tablet")
+  await expect(page.locator("#design-viewport")).toHaveValue("1080p")
   await expect(page.locator("#heading-font")).toHaveValue("serif")
   await page.locator("#role-mode").selectOption("dark")
   await expect(site.locator("body")).toHaveCSS("background-color", "rgb(21, 36, 58)")
@@ -206,6 +231,7 @@ test("custom theme and typography survive sharing and website export", async ({ 
   const download = await downloaded
   const files = unzipSync(await readFile(await download.path()))
   const design = JSON.parse(strFromU8(files["design.json"]))
+  expect(design.viewport).toBe("1080p")
   expect(design.themes.dark.background).toBe("#15243A")
   expect(design.typography.heading.font).toBe("serif")
   expect(strFromU8(files["styles.css"])).toContain("min-block-size: 100dvh")

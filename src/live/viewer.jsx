@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SiteViewport } from "@/components/site-viewport"
-import { ARTIFACTS, permits, TERMINAL } from "./protocol"
+import { ARTIFACTS, applyChanges, permits, TERMINAL } from "./protocol"
 import { api, connect, liveRequest, messages } from "./client"
 import { LiveStatus } from "./status"
 
@@ -97,7 +97,7 @@ export function Viewer({ link }) {
           connection.current?.send("resync")
           return
         }
-        const next = { ...snapshot.current.state, ...event.changes }
+        const next = applyChanges(snapshot.current.state, event.changes)
         snapshot.current = { state: next, version: event.designVersion }
         setState(next)
       },

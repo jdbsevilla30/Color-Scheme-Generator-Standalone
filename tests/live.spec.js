@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test"
 import { unzipSync, strFromU8 } from "fflate"
 import { designShareUrl } from "../src/design/sharing.js"
 import { liveUrl, readLiveFragment, secret } from "../src/live/protocol.js"
-import { fixture } from "./fixtures.js"
+import { assignColors } from "../src/lib/assignment.js"
+import { defaultGradient } from "../src/lib/gradients.js"
+import { fixture, palette, rasterFile } from "./fixtures.js"
 
 const origin = "http://127.0.0.1:8788"
 const api = "/api/live/sessions"
@@ -138,6 +140,95 @@ test("editor shares to separate mobile and desktop viewers and restores after re
   } finally {
     await firstContext.close()
     await secondContext.close()
+  }
+})
+
+test("live viewers follow customized designs and resets while uploaded artwork stays local", async ({ page, browser, request }) => {
+  const edits = []
+  page.on("websocket", socket => socket.on("framesent", ({ payload }) => {
+    const event = JSON.parse(payload)
+    if (event.type === "publish") edits.push(event.changes)
+  }))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
+  })
+  const design = fixture({
+    palette: assignColors(palette), template: "cafe", initialMode: "dark",
+    gradient: { ...defaultGradient(palette.colors), target: "hero" },
+    appearance: { buttonStyle: "pill" }, elementColors: { heading: "#123456" },
+    media: { image: "study", logo: "orbit" },
+  })
+  await page.goto(designShareUrl(design, origin))
+  await button(page, "Customize website").click()
+  const panel = page.locator("#website-customizer")
+  const tab = name => panel.getByRole("tab", { name, exact: true })
+  await tab("Media").click()
+  const inputs = panel.locator('input[type="file"]')
+  const file = await rasterFile(page)
+  await Promise.all([inputs.first().setInputFiles(file), inputs.last().setInputFiles(file)])
+  const privateText = "Private upload description"
+  await page.getByLabel("Image description").fill(privateText)
+  const local = page.frameLocator("#website-viewport iframe")
+  await expect(local.locator("img")).toHaveCount(2)
+  await button(page, "Share preview").click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByText(/uploaded images stay on this device/)).toBeVisible()
+  await dialog.getByLabel("Enable Live Preview").check()
+  await dialog.getByText("Advanced settings").click()
+  await dialog.getByLabel("Allow Figma-compatible Design JSON").check()
+  const creation = page.waitForRequest(req => req.url() === origin + api && req.method() === "POST")
+  await button(dialog, "Start session").click()
+  const sent = (await creation).postDataJSON().state
+  expect(sent.media).toEqual(design.media)
+  expect(JSON.stringify(sent)).not.toMatch(/data:image|Private upload/)
+  await expect(dialog.getByText("Connected", { exact: true })).toBeVisible()
+  const href = await roomLink(dialog)
+  const { id, viewer } = readLiveFragment(new URL(href).hash)
+  await button(dialog, "Done").click()
+  const guest = await browser.newPage()
+  try {
+    await guest.goto(href)
+    const site = guest.frameLocator("iframe")
+    await expect(heading(guest, "Coffee first. Stay for lunch.")).toHaveCSS("color", "rgb(18, 52, 86)")
+    await expect(site.locator(".hero")).toHaveCSS("background-image", /linear-gradient/)
+    await expect(site.locator("html")).toHaveAttribute("data-button-style", "pill")
+    await expect(site.locator("#preview-dark-mode")).toBeChecked()
+    await expect(site.locator("img")).toHaveCount(0)
+    await expect(site.locator(".hero-art svg")).toBeVisible()
+    await page.getByLabel("Image description").fill(privateText + " edited")
+    await tab("Text").click()
+    await panel.getByLabel("Main heading", { exact: true }).fill("Lunch & a latte")
+    await page.getByLabel("Viewport").selectOption("1080p")
+    await expect(guest.locator("iframe")).toHaveAttribute("width", "1920")
+    await expect(guest.locator("iframe")).toHaveAttribute("height", "1080")
+    await expect(heading(guest, "Lunch & a latte")).toBeVisible()
+    expect(edits.length).toBeGreaterThan(0)
+    expect(JSON.stringify(edits)).not.toMatch(/data:image|Private upload|imageUpload|logoUpload/)
+    const { grant } = await (await send(request, "/" + id + "/join", { viewer })).json()
+    const response = await send(request, "/" + id + "/artifact", { format: "design.json", copy: false }, { bearer: grant })
+    expect(response.ok()).toBe(true)
+    expect(await response.json()).toEqual({ ...design, viewport: "1080p", content: { heading: "Lunch & a latte" } })
+    await page.reload()
+    await expect(page.getByText("Connected", { exact: true })).toBeVisible()
+    await expect(local.locator("img")).toHaveCount(2)
+    await expect(local.getByRole("img", { name: privateText + " edited" })).toBeVisible()
+    await button(page, "Customize website").click()
+    await button(panel, "Reset text").click()
+    await expect(heading(guest, "Coffee first. Stay for lunch.")).toBeVisible()
+    await tab("Style").click()
+    await button(panel, "Reset style").click()
+    await expect(site.locator("html")).toHaveAttribute("data-button-style", "solid")
+    await expect(site.locator(".hero")).toHaveCSS("background-image", "none")
+    await tab("Media").click()
+    await button(panel, "Reset media").click()
+    await expect.poll(() => edits.some(delta => delta.media === null)).toBe(true)
+    await expect(site.locator("img")).toHaveCount(0)
+    await button(page, "Share preview").click()
+    await button(dialog, "End session").click()
+    await button(dialog, "Confirm end session").click()
+    await expect(guest.getByText("Session ended", { exact: true })).toBeVisible()
+  } finally {
+    await guest.close()
   }
 })
 

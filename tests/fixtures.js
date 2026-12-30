@@ -7,3 +7,16 @@ export const palette = {
   roles: { background: 4, text: 0, surface: 3, accent: 1 },
 }
 export const fixture = (overrides = {}) => normalizeDesign({ version: 1, palette, ...overrides })
+
+export async function rasterFile(page, name = "picture.png") {
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 1360
+    canvas.height = 880
+    const context = canvas.getContext("2d")
+    context.fillStyle = "#E05424"
+    context.fillRect(30, 50, 1100, 800)
+    return canvas.toDataURL().split(",")[1]
+  })
+  return { name, mimeType: "image/png", buffer: Buffer.from(data, "base64") }
+}

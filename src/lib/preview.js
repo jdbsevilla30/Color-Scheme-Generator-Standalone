@@ -1,3 +1,5 @@
+import { luminance, rgbChannels } from "./color.js"
+
 export const ROLE_LABELS = {
   background: "Background",
   text: "Text",
@@ -12,16 +14,8 @@ export const DEFAULT_ROLES = {
   accent: 1,
 }
 
-function rgbChannels(hex) {
-  return [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)
-}
-
-function luminance(hex) {
-  const [red, green, blue] = rgbChannels(hex).map((value) =>
-    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
-  )
-  return red * 0.2126 + green * 0.7152 + blue * 0.0722
-}
+export const AA_NORMAL = 4.5
+export const UI_CONTRAST = 3
 
 export function contrastRatio(foreground, background) {
   const first = luminance(foreground)

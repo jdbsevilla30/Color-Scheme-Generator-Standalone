@@ -1,11 +1,12 @@
 ﻿import { ChevronDown, Download, Link2 } from "lucide-react"
+import { useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { LivePreviewWindow } from "@/components/live-preview-window"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { FONTS, SCALES, TEMPLATES, TYPE_LIMITS, VIEWPORTS } from "@/design/contract"
+import { COLOR_MODES, FONTS, SCALES, TEMPLATES, TYPE_LIMITS, VIEWPORTS } from "@/design/contract"
 import { EXPORT_FORMATS } from "@/design/exports"
+import { LivePreviewWindow } from "@/components/live-preview-window"
 import { ShareDialog } from "@/live/share-dialog"
 
 function Choice({ id, label, value, options, onChange }) {
@@ -17,28 +18,43 @@ function Choice({ id, label, value, options, onChange }) {
   </div>
 }
 
-export function DesignToolbar({ design, onSettings, owner, onShare, onExport, onDownload }) {
+export function DesignToolbar({ design, outputDesign, owner, onSettings, onAssignment, siteMode, onSiteModeChange, onShare, onExport, onDownload, onSystem }) {
+  const hasUploads = Boolean(design.media?.logoUpload || design.media?.imageUpload)
+  const exportButton = useRef(null)
   return <div className="design-toolbar">
     <Choice id="design-template" label="Template" value={design.template} options={TEMPLATES} onChange={(template) => onSettings({ template })} />
     <Choice id="design-viewport" label="Viewport" value={design.viewport} options={
-      Object.fromEntries(Object.entries(VIEWPORTS).map(([id, width]) => [id, `${id[0].toUpperCase() + id.slice(1)} · ${width} px`]))
+      Object.fromEntries(Object.entries(VIEWPORTS).map(([id, { width, height }]) => {
+        const size = height ? `${width}×${height}` : `${width} px`
+        return [id, `${id[0].toUpperCase() + id.slice(1)} · ${size}`]
+      }))
     } onChange={(viewport) => onSettings({ viewport })} />
+    <Choice id="color-assignment" label="Color assignment" value={design.palette.assignment ?? "manual"}
+      options={{ auto: "Smart Auto", manual: "Manual" }} onChange={onAssignment} />
+    {design.appearance?.showThemeSwitch === false && <Choice id="preview-theme" label="Preview theme"
+      value={siteMode} options={COLOR_MODES} onChange={onSiteModeChange} />}
     <div className="palette-actions">
-      <Button type="button" variant="outline" onClick={onShare}><Link2 /> Copy preview link</Button>
-      <LivePreviewWindow design={design} />
-      <ShareDialog design={design} owner={owner} />
+      <Button type="button" variant="outline" aria-describedby={hasUploads ? "preview-media-note" : undefined}
+        onClick={onShare}><Link2 /> Copy preview link</Button>
+      <LivePreviewWindow design={outputDesign} />
+      <ShareDialog design={outputDesign} owner={owner} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline"><Download /> Export design <ChevronDown /></Button>
+          <Button ref={exportButton} type="button" variant="outline"><Download /> Export design <ChevronDown /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem onSelect={onDownload}>Download website ZIP</DropdownMenuItem>
           {Object.entries(EXPORT_FORMATS).map(([path, label]) =>
             <DropdownMenuItem key={path} onSelect={() => onExport(path, label)}>Copy {label}</DropdownMenuItem>
           )}
+          <hr className="my-1 border-border" />
+          <DropdownMenuItem onSelect={() => onSystem("tokens", exportButton.current)}>Design system…</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onSystem("brand-kit", exportButton.current)}>Brand kit…</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onSystem("figma", exportButton.current)}>Export to Figma…</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+    {hasUploads && <p className="subtle" id="preview-media-note">Preview links use preset artwork. Live sharing also excludes your uploads. Download the website ZIP to include your uploaded images.</p>}
   </div>
 }
 
