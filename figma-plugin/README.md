@@ -15,7 +15,7 @@ The page frame uses the saved width of 1440, 768, or 375 px. Each import creates
 
 ## Editor smoke test
 
-1. Import each of the four website exports. Check the selected frame width and named layer hierarchy. Import the same template at both another desktop or tablet width and at 375 px.
+1. Import each of the six website exports. Check the selected frame width and named layer hierarchy. Import the same template at both another desktop or tablet width and at 375 px.
 2. Edit a heading and change an Auto Layout gap. In the local variable collection, change **accent** and check the bound button. Change a compatible component’s padding on the component shelf and check its instances.
 3. Import a design with a weight or family unavailable in the editor. Check the substitution in the plugin and inspect the linked text style.
 4. Import an invalid JSON object. Check that the previous design and resources are still present and that a new frame was not created. Undo a successful import and check that its frame, component shelf, variables, and styles are removed together.

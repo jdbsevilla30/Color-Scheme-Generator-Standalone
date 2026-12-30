@@ -7,6 +7,8 @@ export const TEMPLATES = Object.freeze({
   portfolio: "Developer portfolio",
   dashboard: "Application dashboard",
   storefront: "E-commerce storefront",
+  restaurant: "Restaurant page",
+  event: "Event page",
 })
 export const VIEWPORTS = Object.freeze({ desktop: 1440, tablet: 768, mobile: 375 })
 export const COLOR_MODES = Object.freeze({ light: "Light mode", dark: "Dark mode" })

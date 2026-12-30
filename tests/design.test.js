@@ -9,6 +9,7 @@ import { ENCODED_DESIGN_LIMIT, designShareUrl, readSharedDesign } from "../src/d
 import { zipWebsite } from "../src/design/exports.js"
 import { shareUrl } from "../src/lib/snapshots.js"
 import { designToFigma, fontCandidates } from "../figma-plugin/model.js"
+import { TEMPLATE_MODELS } from "../src/design/templates.js"
 import { fixture, palette } from "./fixtures.js"
 
 const stylesheet = readFileSync(new URL("../src/design/site.css", import.meta.url), "utf8")
@@ -114,6 +115,31 @@ test("all ZIP artifacts match their copy output and import into the Figma model 
   const systemFonts = fixture({ typography: { heading: { font: "serif" }, body: { font: "sans" } } })
   assert.equal(unzipSync(zipWebsite(systemFonts, stylesheet))[FONT_PATH], undefined)
   assert.throws(() => zipWebsite(fixture(), stylesheet), /font/)
+})
+
+test("restaurant and event templates are simple pages with working in-page links and inert sample controls", () => {
+  const layers = (item) => [item, ...(item.children ?? []).flatMap(layers)]
+  assert.deepEqual(Object.keys(TEMPLATES), Object.keys(TEMPLATE_MODELS))
+  for (const [template, label] of [["restaurant", "Restaurant page"], ["event", "Event page"]]) {
+    assert.equal(TEMPLATES[template], label)
+    assert.equal(normalizeDesign(fixture({ template })).template, template)
+    const [header, main, footer] = TEMPLATE_MODELS[template].tree
+    assert.deepEqual([header.tag, main.tag, footer.tag], ["header", "main", "footer"])
+    const nodes = layers(main)
+    const ids = new Set(nodes.map(({ attrs }) => attrs?.id).filter(Boolean))
+    const nav = header.children.find(({ tag }) => tag === "nav")
+    assert.ok(nav.children.length >= 2)
+    for (const { attrs } of nav.children) assert.ok(ids.has(attrs.href.slice(1)), template + " nav target " + attrs.href)
+    const sections = main.children.filter(({ tag, layout }) => tag === "section" && layout === "stack")
+    assert.ok(sections.length >= 2 && sections.length <= 3)
+    assert.ok(nodes.some(({ tag }) => tag === "h1"))
+    assert.ok(nodes.some(({ layout, children }) => layout === "grid" && children.length === 3))
+    assert.ok(nodes.some(({ tag, layout }) => tag === "a" && layout === "button"))
+    for (const { tag, attrs = {} } of nodes) {
+      if (tag === "form") assert.equal(attrs.action, undefined)
+      if (tag === "button") assert.ok(attrs.type === "button" || (attrs.type === "submit" && attrs.disabled === ""))
+    }
+  }
 })
 
 test("Figma font mapping prefers requested weights and reports alternate families and styles", () => {

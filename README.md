@@ -3,7 +3,7 @@
 Build color palettes, test them in responsive website previews, and export themes for web projects or Figma. The workspace uses React, shadcn/ui, Tailwind CSS v4, and Vite.
 
 - Generate 1–100 colors using seven harmonies. Edit, lock, add, and remove swatches, or extract colors from a local image.
-- Assign semantic color roles, check contrast, and preview four website templates with custom typography in light and dark modes.
+- Assign semantic color roles, check contrast, and preview six website templates with custom typography in light and dark modes.
 - Restore recent palettes, share palette and design links, or export a website ZIP, Design JSON, and Tailwind or shadcn/ui theme CSS.
 - Open a separate preview window, or use Cloudflare Workers for live viewer sessions with optional passwords and owner-controlled exports.
 
