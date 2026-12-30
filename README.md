@@ -8,6 +8,8 @@ Build color palettes, test them in responsive website previews, and export theme
 - Reopen saved sessions and recent palettes. Share a snapshot, open a local preview window or invite live viewers with optional passwords and owner-controlled exports.
 - Download a responsive website, a design system with React components, a PNG or PDF brand kit, or a local Figma plugin and editable Design JSON.
 
+See the [changelog](CHANGELOG.md) for release notes.
+
 ## Install and develop
 
 Use Node.js 22.19 or later on the 22.x line, or Node.js 24 or later, with npm.
