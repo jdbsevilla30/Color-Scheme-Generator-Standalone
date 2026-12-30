@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test"
 import { projectSnapshot, randomId, ROLES } from "../src/projects/model.js"
-import { makeLibrary, invitation } from "../src/projects/links.js"
+import { makeLibrary, invitation, projectLink } from "../src/projects/links.js"
 
 function sample() {
   return projectSnapshot({ design: {
@@ -88,10 +88,22 @@ const status = page => page.locator(".project-sync")
 const template = page => page.locator("#design-template")
 const viewport = page => page.locator("#design-viewport")
 
-async function startCloud(page, name = "Aster") {
-  await page.goto("/")
-  await button(page, "Projects").click()
-  await button(page, "Cloud").click()
+// Reuse one test library for distinct projects. The Worker limits the number
+// of libraries created per minute, including in the local simulator.
+let libraryLink
+test.beforeAll(async ({ request, baseURL }) => {
+  const owner = makeLibrary()
+  const response = await request.post("/api/projects/" + owner.space, {
+    headers: { Origin: baseURL, Authorization: "Bearer " + owner.token },
+    data: { action: "initialize" },
+  })
+  expect(response.status()).toBe(200)
+  libraryLink = projectLink(baseURL, owner)
+})
+
+async function startCloud(page, name) {
+  await page.goto(libraryLink)
+  await button(page, "Connect library").click()
   await button(page, "New project").click()
   await label(page, "Project name").fill(name)
   await button(page, "Create project").click()
@@ -119,7 +131,7 @@ async function editorPage(browser, owner) {
 }
 
 test("owner sync across devices restores a folder and authorizes an independent editor", async ({ page, browser }) => {
-  await startCloud(page)
+  await startCloud(page, "Aster")
   await button(page, "Projects").click()
   await button(page, "New folder").click()
   await label(page, "Folder name").fill("Summit")
@@ -227,7 +239,7 @@ test("read-only and commenter links show the same design, feedback, resolution a
 })
 
 test("offline edits rebase independent changes and require an explicit choice for overlapping edits", async ({ page, browser }) => {
-  await startCloud(page)
+  await startCloud(page, "Creek")
   const editor = await editorPage(browser, page)
   async function overlap(local, remote) {
     await editor.context().setOffline(true)
@@ -259,7 +271,7 @@ test("offline edits rebase independent changes and require an explicit choice fo
   await overlap("dashboard", "saas")
   await button(editor, "Save a copy").click()
   await button(editor, "Create project").click()
-  await expect(title(editor, "Aster copy")).toBeVisible()
+  await expect(title(editor, "Creek copy")).toBeVisible()
   await expect(status(editor)).toContainText("Saved locally")
   await expect(template(editor)).toHaveValue("dashboard")
   await expect(template(page)).toHaveValue("saas")
@@ -346,7 +358,7 @@ test("cloud folders can come first and disconnecting closes other owner tabs wit
 })
 
 test("two browsers merge simultaneous swatch changes and protect an unsubmitted color draft", async ({ page, browser }) => {
-  await startCloud(page)
+  await startCloud(page, "Swatches")
   const editor = await editorPage(browser, page)
   const enter = async (p, index, color) => {
     await button(p, "Edit color " + index).click()
@@ -375,7 +387,7 @@ test("two browsers merge simultaneous swatch changes and protect an unsubmitted 
 })
 
 test("viewer updates and revocation still work when the browser blocks WebSockets", async ({ page, browser }) => {
-  await startCloud(page)
+  await startCloud(page, "Pines")
   await button(page, "Share project").click()
   const link = await invite(page, "viewer")
   await button(page, "Close projects").click()
@@ -385,7 +397,7 @@ test("viewer updates and revocation still work when the browser blocks WebSocket
       configurable: true, get() { throw new Error("Blocked") },
     }))
     await viewer.goto(link)
-    await expect(title(viewer, "Aster")).toBeVisible()
+    await expect(title(viewer, "Pines")).toBeVisible()
     await template(page).selectOption("portfolio")
     await expect(viewer.frameLocator("iframe").getByRole("heading", { name: "I build tools for curious people." })).toBeVisible({ timeout: 10000 })
     await button(page, "Share project").click()
@@ -396,7 +408,7 @@ test("viewer updates and revocation still work when the browser blocks WebSocket
 })
 
 test("feedback on the visible draft waits for its own save without a false change warning", async ({ page }) => {
-  await startCloud(page)
+  await startCloud(page, "Olive")
   let release
   const wait = new Promise(resolve => { release = resolve })
   await page.route("**/api/projects/*", async route => {
