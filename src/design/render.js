@@ -147,7 +147,7 @@ ${cssDeclarations({
   }, "    ")}
   }
 }
-${stylesheet.trim()}\n`
+${stylesheet.replaceAll("\r\n", "\n").trim()}\n`
   css += elementColorCss(design, preview ? vision : undefined)
   const gradient = placedGradient(design.gradient)
   if (gradient) {

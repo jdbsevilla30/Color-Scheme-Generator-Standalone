@@ -87,6 +87,14 @@ test("design and legacy URLs round-trip with precedence, limits, and recovery", 
   }
 })
 
+test("website CSS matches the browser copy field on both Windows and Unix checkouts", () => {
+  const unix = stylesheet.replaceAll("\r\n", "\n")
+  const windows = unix.replaceAll("\n", "\r\n")
+  const copied = exportFiles(fixture(), unix)["styles.css"]
+  assert.equal(exportFiles(fixture(), windows)["styles.css"], copied)
+  assert.ok(!copied.includes("\r"))
+})
+
 test("all ZIP artifacts match their copy output and import into the Figma model at each width", () => {
   const fontBytes = new Uint8Array([1, 2, 3])
   const fontLicense = "Example test license"

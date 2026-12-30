@@ -1,8 +1,12 @@
 import { strToU8, zipSync } from "fflate"
 import { fontAssets } from "./browser.js"
 import { FONT_PATH, cssDeclarations, fontFace } from "./render.js"
-import react from "./components.jsx?raw"
-import styles from "./design-system.css?raw"
+import reactSource from "./components.jsx?raw"
+import cssSource from "./design-system.css?raw"
+
+// Textareas normalize Windows newlines. Match them in clipboard and ZIP output.
+const react = reactSource.replaceAll("\r\n", "\n")
+const styles = cssSource.replaceAll("\r\n", "\n")
 
 const px = value => value + "px"
 

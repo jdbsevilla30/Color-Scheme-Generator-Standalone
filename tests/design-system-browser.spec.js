@@ -103,6 +103,7 @@ test("the system ZIP matches copied files and supplies working offline, Tailwind
   const archive = unzipSync(await download(page, "Download system ZIP", "design-system.zip"))
   const files = asText(archive)
   for (const path of ["design-system.css", "tokens.json", "tailwind.css", "components.jsx"]) {
+    expect(files[path]).not.toContain("\r")
     expect(await copyFile(page, path)).toBe(files[path])
   }
   expect(archive["assets/dm-sans-latin-wght-normal.woff2"].length).toBeGreaterThan(1000)
