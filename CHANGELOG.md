@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased · Phase 5
+
+### Projects and collaboration
+
+- Organize designs in named projects and folders. Open a project without replacing your personal session or recent palettes.
+- Preview autosaves, pin named versions and restore a previous design as a new version. Feedback stays with the project.
+- Leave a comment on a design, section or swatch. Reply to a thread and resolve or reopen it.
+- In the live build, sync a private library across devices and invite viewers, commenters or editors with revocable project links. Uploaded artwork stays local.
+- Edit together with online counts and automatic merging of independent changes. Review conflicting edits, keep either design or save a local copy.
+
+See the [project guide](docs/phase-5.md) for setup, permissions and recovery.
+
 ## 2026-12-30 · Phase 4
 
 ### Design systems and exports

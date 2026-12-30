@@ -23,6 +23,8 @@ Open the URL printed by Vite. Palette generation uses [The Color API](https://ww
 
 ## Save, share and export
 
+**Projects** keeps named designs in folders, with autosave, version history and comments on designs or swatches. Open **Cloud** in the live build to sync a library across devices. **Share project** creates a revocable link for a viewer, commenter or editor. Keep your private library link for your own devices. See the [Phase 5 guide](docs/phase-5.md).
+
 **Sessions** saves up to 30 visits in this browser, including the generator, website settings and resized uploads. A shared link opens its own design. After an edit, reloading resumes the saved work if browser storage is available. **Recent palettes** keeps up to 12 palettes separately.
 
 **Copy preview link** includes the website text, colors and layout. **Open live preview** follows edits in a local window. **Share preview** can start a remote session when the live service is configured. While sharing, switching to a different saved session also updates the viewers. End the live session before opening private work.
@@ -51,7 +53,7 @@ The static build writes to `dist/`, uses relative asset paths, and supports stan
 npm run dev:live
 ```
 
-Open `http://127.0.0.1:8787/`. In **Share preview**, enable **Live Preview**, start a session, and open the copied link in a separate browser context. Wrangler runs the Worker, static assets, and the SQLite-backed Durable Object locally.
+Open `http://127.0.0.1:8787/`. In **Projects → Cloud**, create a project and try a **Share project** link in a separate browser profile. For a temporary viewing session, open **Share preview**, enable **Live Preview** and start a session. Wrangler runs the Worker, static assets and both SQLite-backed Durable Objects locally.
 
 ### Figma integration
 
@@ -66,6 +68,7 @@ npm run typecheck
 npm test
 npm run test:browser
 npm run test:live
+npm run test:projects
 ```
 
 The type check covers the frontend, shared browser modules, and build and Playwright configuration. Unit tests cover design validation, links, exports, the live protocol, and the Figma adapter. Playwright builds and serves production assets to test the workspace and local live sessions.
@@ -76,6 +79,7 @@ The type check covers the frontend, shared browser modules, and build and Playwr
 | --- | --- |
 | `src/components/` | React workspace and shadcn/ui components |
 | `src/lib/` | Color tools, image processing, accessibility checks and local sessions |
+| `src/projects/` | Project library, version history, collaboration and access controls |
 | `src/design/` | Templates, shared design data, website rendering, design system and brand kit exports |
 | `src/live/` and `worker/` | Live collaboration client and Cloudflare service |
 | `figma-plugin/` | Editable Figma import |

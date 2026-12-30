@@ -10,6 +10,7 @@ export function Swatch({ color, index, locked, canDelete, onCopy, onLock, onEdit
   const [error, setError] = useState(null)
   const editor = useRef(null)
   const editButton = useRef(null)
+  const original = useRef(color)
   const editing = draft !== null
   const number = index + 1
   const lockLabel = `${locked ? "Unlock" : "Lock"} color ${number}`
@@ -23,6 +24,12 @@ export function Swatch({ color, index, locked, canDelete, onCopy, onLock, onEdit
   function finishEditing(event) {
     event.preventDefault()
     const hex = normalizeHex(draft)
+    if (hex && hex !== color && original.current !== color) {
+      original.current = color
+      setError("Now " + color + ". Save again to replace it, or press Escape to keep it.")
+      editor.current.focus()
+      return
+    }
     const message = hex ? onEdit(index, hex) : "Enter 3 or 6 hex digits."
     if (message) {
       setError(message)
@@ -50,7 +57,10 @@ export function Swatch({ color, index, locked, canDelete, onCopy, onLock, onEdit
         <Tooltip label={editLabel}>
           <Button ref={editButton} type="button" className="swatch-action" variant="ghost" size="icon" data-swatch-edit aria-label={editLabel} aria-expanded={editing} onClick={() => {
             if (editing) closeEditor()
-            else setDraft(color)
+            else {
+              original.current = color
+              setDraft(color)
+            }
           }}><Pencil /></Button>
         </Tooltip>
         <Tooltip label={lockLabel}>

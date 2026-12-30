@@ -55,7 +55,7 @@ export function SavedSessions({ session, saved, onSave, onOpen, live }) {
       setDeleting(null)
     }}>
       <DialogTrigger asChild>
-        <Button type="button" className="sessions-trigger" variant="ghost" aria-label="Saved sessions"><FolderClock /> Sessions</Button>
+        <Button type="button" className="sessions-trigger" variant="ghost" aria-label="Saved sessions" title="Saved sessions"><FolderClock /> <span>Sessions</span></Button>
       </DialogTrigger>
       <DialogContent closeLabel="Close saved sessions">
         <DialogTitle asChild><h2 className="pr-10">Saved sessions</h2></DialogTitle>

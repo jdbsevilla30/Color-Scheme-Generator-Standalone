@@ -10,13 +10,21 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/live/*"]
+    "run_worker_first": ["/api/live/*", "/api/projects/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "LIVE_ROOMS", "class_name": "LiveRoom" }]
+    "bindings": [
+      { "name": "LIVE_ROOMS", "class_name": "LiveRoom" },
+      { "name": "PROJECT_SPACES", "class_name": "ProjectSpace" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["LiveRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["ProjectSpace"] }
+  ],
   "ratelimits": [
+    { "name": "PROJECT_CREATIONS", "namespace_id": "104", "simple": { "limit": 8, "period": 60 } },
+    { "name": "PROJECT_REQUESTS", "namespace_id": "105", "simple": { "limit": 600, "period": 60 } },
     { "name": "LIVE_CREATE_LIMIT", "namespace_id": "101", "simple": { "limit": 12, "period": 60 } },
     { "name": "LIVE_JOIN_LIMIT", "namespace_id": "102", "simple": { "limit": 60, "period": 60 } },
     { "name": "LIVE_SOCKET_LIMIT", "namespace_id": "103", "simple": { "limit": 120, "period": 60 } }

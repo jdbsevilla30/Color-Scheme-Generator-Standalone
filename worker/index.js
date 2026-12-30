@@ -1,5 +1,7 @@
 import { ROOM } from "../src/live/protocol.js"
 import { isLocalHost } from "../src/live/fragment.js"
+import { projectRequest } from "./projects.js"
+export { ProjectSpace } from "./projects.js"
 export { LiveRoom } from "./room.js"
 
 import { headers, metric, readBody, reply } from "./http.js"
@@ -7,6 +9,7 @@ import { headers, metric, readBody, reply } from "./http.js"
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname.startsWith("/api/projects/")) return projectRequest(request, env)
     if (!url.pathname.startsWith("/api/live/")) return env.ASSETS?.fetch(request) ?? new Response(null, { status: 404 })
     if (url.protocol !== "https:" && !isLocalHost(url.hostname)) return reply({ code: "unavailable" }, 403)
     const origin = request.headers.get("Origin")

@@ -8,13 +8,16 @@ import { InterfacePreview } from "@/components/interface-preview"
 import { PaletteActions } from "@/components/palette-actions"
 import { RecentPalettes } from "@/components/recent-palettes"
 import { SavedSessions } from "@/components/saved-sessions"
+import { ProjectMenu } from "@/projects/workspace"
+import { ProjectBar } from "@/projects/bar"
+import { same, STARTER_PALETTE } from "@/projects/model"
 import { Swatch } from "@/components/swatch"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { DEFAULT_HARMONY, DEFAULT_SEED, HARMONIES, MAX_PALETTE_SIZE, PALETTE_SIZE, fetchPalette, fillUnlocked, normalizeHex, resizePalette } from "@/lib/palette"
 import { DEFAULT_ROLES, ROLE_LABELS } from "@/lib/preview"
-import { assignColors, refreshAssignment, setManualRole } from "@/lib/assignment"
+import { refreshAssignment, setManualRole } from "@/lib/assignment"
 import { websiteReport } from "@/lib/website-contrast"
 import { defaultGradient, placedGradient, setPlacement } from "@/lib/gradients"
 import { addToHistory, loadHistory, saveHistory, shareUrl } from "@/lib/snapshots"
@@ -28,12 +31,6 @@ import { copyArtifact, downloadWebsite } from "@/design/browser"
 const REQUEST_TIMEOUT = 10000
 const PALETTE_SCROLL_THRESHOLD = 8
 const HEX_ERROR = "Enter 3 or 6 hex digits, such as #7AC or #7652CD."
-const STARTER_PALETTE = assignColors({
-  seed: "#24674E",
-  harmony: "analogic",
-  colors: ["#17362C", "#24674E", "#BFC99F", "#EAEFE1", "#FAF8F0"],
-  locks: [false, false, false, false, false],
-})
 
 function sharedWorkspace(design) {
   const gradient = design?.gradient
@@ -61,8 +58,11 @@ function designSettings({ template, viewport, typography, themes, content, media
   return { template, viewport, typography, themes, content, media, appearance, elementColors }
 }
 
-export function App() {
-  const [initial] = useState(initialWorkspace)
+export function App({ workspace }) {
+  const project = workspace.current
+  const [initial] = useState(() => project ? {
+    ...project.draft, palette: project.draft.design.palette,
+  } : initialWorkspace())
   const visitId = useRef(null)
   const [workspaceKey, setWorkspaceKey] = useState(0)
   const [saved, setSaved] = useState(initial.saved)
@@ -77,7 +77,7 @@ export function App() {
   const [countError, setCountError] = useState(null)
   const [palette, setPalette] = useState(initial.palette)
   const paletteRef = useRef(initial.palette)
-  const [history, setHistory] = useState(loadHistory)
+  const [history, setHistory] = useState(() => project ? [] : loadHistory())
   const [invalidLink, setInvalidLink] = useState(initial.invalid)
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState(null)
@@ -96,7 +96,7 @@ export function App() {
   const owner = useLiveOwner(outputDesign, state => {
     openSession(sharedWorkspace(state))
     setStatus(null)
-  })
+  }, project?.draftKey)
   const report = useMemo(() => website.palette && websiteReport(website), [website])
   const liveGradientRef = useRef(null)
   const paletteSize = palette?.colors.length ?? PALETTE_SIZE
@@ -223,7 +223,7 @@ export function App() {
     }
   }, [])
 
-  useEffect(() => saveHistory(history), [history])
+  useEffect(() => { if (!project) saveHistory(history) }, [project, history])
 
   useEffect(() => {
     if (status?.area !== "tools") return
@@ -262,8 +262,34 @@ export function App() {
 
   useEffect(() => {
     // Reopening an unchanged design or just viewing a link leaves the last visit intact.
-    if (session && session !== openedSession.current) persistSession(session)
-  }, [session, persistSession])
+    if (!project && session && session !== openedSession.current) persistSession(session)
+  }, [session, persistSession, project])
+
+  // A remote edit keeps the mounted editor and the user's tool selection.
+  // Apply a replacement once, without sending the previous render back.
+  const applied = useRef(project?.replacement)
+  useLayoutEffect(() => {
+    if (!project || !session) return
+    if (applied.current === project.replacement) {
+      project.edit(session)
+      return
+    }
+    applied.current = project.replacement
+    const next = project.draft
+    const cloud = project.access.cloud
+    const paletteChanged = !same(paletteRef.current, next.design.palette)
+    if (paletteChanged || !cloud && !same(session.generator, next.generator)) {
+      restorePalette(next.design.palette, next.generator)
+      setStatus(null)
+    }
+    setSettings(designSettings(next.design))
+    setPreview(current => cloud
+      ? { ...current, colorMode: "palette", siteMode: next.preview.siteMode }
+      : next.preview)
+    setTools(current => cloud
+      ? { ...current, gradient: next.tools.gradient, shadeIndex: paletteChanged ? null : current.shadeIndex }
+      : next.tools)
+  }, [project, project?.replacement, session])
 
   useLayoutEffect(() => {
     const index = focusAfterDelete.current
@@ -521,18 +547,21 @@ export function App() {
         <div className="shell header-inner">
           <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>Color Scheme Generator</div>
           <div className="header-actions">
-            <SavedSessions live={owner.session?.active} session={session} saved={saved} onSave={() => persistSession(session, true)} onOpen={openSession} />
-            <RecentPalettes history={history} onRestore={restorePalette} />
+            <ProjectMenu workspace={workspace} session={session} live={owner.session?.active} />
+            {!project && <>
+              <SavedSessions live={owner.session?.active} session={session} saved={saved} onSave={() => persistSession(session, true)} onOpen={openSession} />
+              <RecentPalettes history={history} onRestore={restorePalette} />
+            </>}
             <ThemeToggle />
           </div>
         </div>
       </header>
       <main className="shell main">
         {saved === null && <p className="status" data-kind="error" role="alert">Session not saved. Browser storage is blocked or full. Export your design before leaving.</p>}
-        <div className="intro">
+        {project ? <ProjectBar workspace={workspace} /> : <div className="intro">
           <h1>Find your palette.</h1>
           <p>Start with a base color, choose a harmony, and add the colors your project needs.</p>
-        </div>
+        </div>}
 
         <form className="toolbar" onSubmit={submit}>
           <div className="field seed-field">

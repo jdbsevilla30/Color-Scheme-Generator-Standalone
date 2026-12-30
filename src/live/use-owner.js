@@ -3,8 +3,8 @@ import { sharedDesign } from "../design/contract.js"
 import { api, connect, liveRequest, messages, readOwner, saveOwner } from "./client.js"
 import { changesBetween, secret, TERMINAL } from "./protocol.js"
 
-export function useLiveOwner(design, restoreDesign) {
-  const [session, setSession] = useState(() => readOwner())
+export function useLiveOwner(design, restoreDesign, scope = "") {
+  const [session, setSession] = useState(() => readOwner(scope))
   const [enabled, setEnabled] = useState(Boolean(session))
   const [status, setStatus] = useState(session?.active ? "Reconnecting" : "Ready")
   const [info, setInfo] = useState(null)
@@ -15,13 +15,13 @@ export function useLiveOwner(design, restoreDesign) {
   const acknowledged = useRef(null)
   const flight = useRef(null)
   const timer = useRef(null)
-  const needsRestore = useRef(Boolean(session?.active))
+  const needsRestore = useRef(!scope && Boolean(session?.active))
   const revision = useRef(0)
   const viewerCount = useRef(0)
   latest.current = design
 
   function remember(next) {
-    saveOwner(next)
+    saveOwner(next, scope)
     setSession(next)
   }
 

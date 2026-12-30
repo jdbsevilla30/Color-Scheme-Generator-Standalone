@@ -12,6 +12,7 @@
     "build:live": "vite build --mode live",
     "dev:live": "npm run build:live && wrangler dev --ip 127.0.0.1 --port 8787",
     "test:live": "playwright test --config playwright.live.config.js",
+    "test:projects": "playwright test --config playwright.projects.config.js",
     "lint": "eslint .",
     "typecheck": "tsc -p jsconfig.json"
   },
