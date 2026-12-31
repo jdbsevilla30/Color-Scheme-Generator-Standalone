@@ -72,7 +72,8 @@ export function forgetParticipant(id) {
 export const messages = {
   ...TERMINAL,
   auth_required: "Enter the current session password.",
-  forbidden: "This export is disabled by the owner.",
+  name_required: "Enter a valid display name.",
+  forbidden: "This export is disabled by the host.",
   capacity: "This session is full. Try again when a viewer leaves.",
   throttled: "Too many requests. Wait a minute and try again.",
   conflict: "Settings changed in another connection. Review the current settings and apply again.",
@@ -128,11 +129,11 @@ export function connect({ id, authorize, onEvent, onStatus }) {
     clearConnection()
   }
 
-  function failed(code) {
+  function failed(code, details = {}) {
     clearConnection()
-    if (code && (TERMINAL[code] || ["auth_required", "replaced", "capacity", "throttled"].includes(code))) {
+    if (code && (TERMINAL[code] || ["auth_required", "name_required", "replaced", "capacity", "throttled"].includes(code))) {
       stop()
-      onStatus(code)
+      onStatus(code, details)
     } else if (attempt < 8) {
       onStatus("Reconnecting")
       retry = setTimeout(open, retryDelay(attempt++))
@@ -184,7 +185,7 @@ export function connect({ id, authorize, onEvent, onStatus }) {
         failed(["unavailable", "replaced", "auth_required", "removed"].includes(reason) ? reason : undefined)
       }
     } catch (error) {
-      if (!stopped && current === generation) failed(error.code)
+      if (!stopped && current === generation) failed(error.code, error)
     }
   }
 

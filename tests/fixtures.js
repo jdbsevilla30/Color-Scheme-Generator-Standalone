@@ -8,6 +8,17 @@ export const palette = {
 }
 export const fixture = (overrides = {}) => normalizeDesign({ version: 1, palette, ...overrides })
 
+export async function enableLivePreview(dialog, hostName = "Morgan") {
+  await dialog.getByLabel("Enable Live Preview").check()
+  await dialog.getByLabel("Your display name").fill(hostName)
+}
+
+export async function joinPreview(page, link, name) {
+  await page.goto(link)
+  await page.getByLabel("Your display name").fill(name)
+  await page.getByRole("button", { name: "Join session", exact: true }).click()
+}
+
 export async function rasterFile(page, name = "picture.png") {
   const data = await page.evaluate(() => {
     const canvas = document.createElement("canvas")

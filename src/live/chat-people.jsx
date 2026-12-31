@@ -1,28 +1,52 @@
 import { useState } from "react"
-import { ShieldCheck, UserMinus } from "lucide-react"
+import { Pencil, ShieldCheck, UserMinus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
-import { CHAT_ACCESS, CHAT_MODES, NAME_LIMIT } from "./chat-protocol"
+import { CHAT_ACCESS, CHAT_MODES, displayName, NAME_ERRORS, NAME_LIMIT, participantLabel } from "./chat-protocol"
 
-export function GuestName({ person }) {
-  const custom = person.number && person.name !== "Guest " + person.number
-  return <span className="chat-name"><bdi>{person.name}</bdi>{custom && <small> #{person.number}</small>}</span>
+export function ParticipantName({ person }) {
+  return <span className="chat-name"><bdi>{participantLabel(person)}</bdi></span>
 }
 
 function Rename({ chat, self }) {
   const [name, setName] = useState("")
+  const next = displayName(name)
   return <form className="chat-rename" onSubmit={event => {
     event.preventDefault()
-    if (name.trim()) chat.send("chat_name", { name })
+    if (next && next !== self.name) chat.send("chat_name", { name: next })
   }}>
     <label htmlFor="chat-name">Your display name</label>
     <div>
-      <Input id="chat-name" value={name} placeholder={self.name} maxLength={NAME_LIMIT} autoComplete="off"
+      <Input id="chat-name" value={name} placeholder={self.name} maxLength={NAME_LIMIT} autoComplete="off" aria-describedby="chat-name-note"
         onChange={event => setName(event.target.value)} />
-      <Button size="compact" variant="outline" type="submit" disabled={!name.trim() || name.trim() === self.name}>Save name</Button>
+      <Button size="compact" variant="outline" type="submit" disabled={!next || next === self.name}>Save name</Button>
     </div>
+    <p id="chat-name-note" className="subtle">{name.trim() && !next ? NAME_ERRORS.name : chat.model.info.access === "none"
+      ? "The host can see name changes in chat history." : "Name changes appear in chat history."}</p>
   </form>
+}
+
+export function PreviewIdentity({ chat }) {
+  const { info, error } = chat.model
+  const { self, pending } = info
+  return <div className="live-identity">
+    <p className="subtle" role="status">
+      <bdi>{participantLabel(self)}</bdi> #{self.number} · {pending ? "Chat needs host approval" : "Preview only"}
+    </p>
+    <Dialog key={self.name} onOpenChange={chat.dismiss}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" title="Change your name" aria-label="Change your name"><Pencil /></Button>
+      </DialogTrigger>
+      <DialogContent closeLabel="Close name settings">
+        <DialogTitle className="live-title">Change your name</DialogTitle>
+        <DialogDescription className="subtle">Your current name is <bdi>{participantLabel(self)}</bdi>.</DialogDescription>
+        <Rename chat={chat} self={self} />
+        {error && <p className="field-error" role="alert">{error}</p>}
+      </DialogContent>
+    </Dialog>
+  </div>
 }
 
 function Participant({ person, chat }) {
@@ -37,17 +61,18 @@ function Participant({ person, chat }) {
     chat.send("chat_access", { id: person.id, access })
   }
 
-  return <li className="chat-person" aria-label={person.name}>
+  return <li className="chat-person" aria-label={participantLabel(person)}>
     <div className="chat-person-title">
       <i className="chat-presence" data-online={person.online} aria-hidden="true" />
-      <GuestName person={person} />
+      <ParticipantName person={person} />
+      {person.number && <small>#{person.number}</small>}
       {selfRow && <small>(you)</small>}
       <small className="chat-online">{removed ? "Removed" : person.online ? "Online" : "Offline"}</small>
     </div>
     {canManage && (removed
       ? <Button type="button" size="compact" variant="outline" onClick={() => change("none")}>Restore preview only</Button>
       : removing ? <div className="chat-confirm">
-        <p>Remove <GuestName person={person} /> from the preview on this browser?</p>
+        <p>Remove <ParticipantName person={person} /> from the preview on this browser?</p>
         <Button type="button" size="compact" onClick={() => change("removed")}>Confirm removal</Button>
         <Button type="button" size="compact" variant="ghost" onClick={() => setRemoving(false)}>Cancel</Button>
       </div> : <div className="chat-access">
@@ -76,7 +101,7 @@ export function ChatPeople({ chat }) {
         : mode === "off" ? "Chat is paused for everyone. Individual settings are saved."
         : "Read only lets guests follow along. No chat hides the conversation and keeps the preview open."}</p>
       <p>Guest numbers identify a browser. Use approval to limit access from new browsers.</p>
-    </div> : info.access === "write" && <Rename key={self.name} chat={chat} self={self} />}
+    </div> : <Rename key={self.name} chat={chat} self={self} />}
     <ul aria-label="Participants">
       {people.map(person => <Participant key={person.id} person={person} chat={chat} />)}
     </ul>

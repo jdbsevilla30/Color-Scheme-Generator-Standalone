@@ -7,6 +7,22 @@ export const CHAT_ACCESS = { write: "Can chat", read: "Read only", none: "No cha
 export const REACTIONS = { "👍": "Like", "❤️": "Love", "🎉": "Celebrate", "👀": "Looking" }
 export const NAME_LIMIT = 24
 export const TEXT_LIMIT = 500
+export const NAME_ERRORS = {
+  name: "Choose a different name. Leave out roles and guest numbers.",
+  name_taken: "That name is already in use. Choose another name.",
+}
+
+export function displayName(value) {
+  if (typeof value !== "string" || value.length > NAME_LIMIT) return ""
+  const name = value.normalize("NFC").replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, " ").trim().replace(/\s+/g, " ")
+  const visible = name.replace(/\p{Default_Ignorable_Code_Point}/gu, "").trim()
+  if (!visible || /^(owner|you|guest\s*#?\d+)$|\(\s*(host|guest)\s*\)$/i.test(visible)) return ""
+  return name
+}
+
+export function participantLabel({ id, name }) {
+  return name + (id === "owner" ? " (Host)" : " (Guest)")
+}
 
 // Anchors use a fixed list of template elements. Do not transmit selectors,
 // text, form values or URLs from either preview document.

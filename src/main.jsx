@@ -24,6 +24,11 @@ if (isLiveFragment(location.hash)) {
 
 const root = createRoot(document.getElementById("root"))
 if (viewer) {
+  // Pasting a live link into an existing preview tab can change only the
+  // fragment. Re-run the same link handling as a newly opened tab.
+  window.addEventListener("hashchange", () => {
+    if (isLiveFragment(window.location.hash)) window.location.reload()
+  })
   const { Viewer } = await import("./live/viewer")
   root.render(<Viewer link={viewer} />)
 } else {

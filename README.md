@@ -29,7 +29,7 @@ Open the URL printed by Vite. Palette generation uses [The Color API](https://ww
 
 **Copy preview link** includes the website text, colors and layout. **Open live preview** follows edits in a local window. **Share preview** can start a remote session when the live service is configured. While sharing, switching to a different saved session also updates the viewers. End the live session before opening private work.
 
-**Live chat** lets people in a shared preview send messages, react and pin feedback to website elements. Under **People**, choose **Can chat**, **Read only** or **No chat** for any guest. Choose **Only approved guests** to keep new browsers out of chat until you grant access. See the [Phase 6 guide](docs/phase-6.md).
+**Live Preview** asks the host and guests for display names. **Live chat** opens automatically for the host and anyone with chat access. Under **People**, choose **Can chat**, **Read only** or **No chat** for any guest. Choose **Only approved guests** to keep new browsers out of chat until you grant access. Guests can rename themselves, leave the preview and return with the original link while the session is active. See the [Phase 6 guide](docs/phase-6.md).
 
 Preview links and remote viewers use preset artwork. Uploaded files and image descriptions stay out of links, live updates and viewer downloads. The editor's own website ZIP and Design JSON include resized uploads, so review those files before sharing them.
 

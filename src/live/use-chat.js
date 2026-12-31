@@ -1,10 +1,11 @@
 import { useEffect, useReducer, useRef } from "react"
+import { NAME_ERRORS } from "./chat-protocol.js"
 
 const initial = { info: null, pane: null, messages: [], typing: {}, unread: 0, error: "" }
 const errors = {
   forbidden: "You no longer have permission to do that.",
   invalid: "Check your message or try again with a recent comment.",
-  name: "Choose another name. Guest numbers and Owner are reserved.",
+  ...NAME_ERRORS,
   throttled: "Please wait a few seconds before sending more.",
   stale_target: "The template changed. Choose a new element or remove the pin.",
   disconnected: "Chat is reconnecting. Try again after it connects.",
@@ -22,7 +23,11 @@ function update(state, event) {
       }
       const typing = Object.fromEntries(Object.entries(state.typing).filter(([id]) =>
         event.people.some(person => person.id === id && person.online)))
-      return { ...state, info: event, typing }
+      // Open once when chat becomes available. Presence and profile updates
+      // should leave a dismissed panel closed and keep People open for moderation.
+      const opened = !state.info || state.info.access === "none" || event.mode !== state.info.mode
+      const pane = state.pane ?? (opened ? "chat" : null)
+      return { ...state, info: event, typing, pane, unread: pane === "chat" ? 0 : state.unread }
     }
     case "chat_history":
       return { ...state, messages: event.messages, unread: Math.min(state.unread, event.messages.length), typing: {} }

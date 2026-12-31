@@ -49,7 +49,9 @@
 .chat-empty strong { color: var(--foreground); }
 .chat-empty p { max-width: 230px; }
 .chat-message { display: grid; gap: 4px; padding: 8px 12px 11px; margin-right: 8%; border-radius: 4px 12px 12px; background: var(--muted); overflow-wrap: anywhere; }
-.chat-message + .chat-message { margin-top: 12px; }
+.chat-scroll li + li { margin-top: 12px; }
+.chat-event { text-align: center; text-wrap: balance; font-size: .8125rem; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.chat-event time { font-size: .6875rem; }
 .chat-message[data-mine="true"] { margin-left: 8%; margin-right: 0; background: var(--chat-accent); border-radius: 12px 4px 12px 12px; }
 .chat-message p { white-space: pre-wrap; }
 .chat-byline { display: flex; align-items: center; gap: 5px; font-size: .8125rem; }
