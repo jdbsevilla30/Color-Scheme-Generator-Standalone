@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react"
+import { ChevronDown, Download, Maximize2, MonitorSmartphone, Scaling } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { VIEWPORTS } from "@/design/contract"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SiteViewport } from "@/components/site-viewport"
 import { ARTIFACTS, applyChanges, permits, TERMINAL } from "./protocol"
-import { api, connect, liveRequest, messages } from "./client"
+import { api, connect, forgetParticipant, liveRequest, messages, participantKey } from "./client"
+import { useLiveChat } from "./use-chat"
+import { ChatDock } from "./chat"
 import { LiveStatus } from "./status"
 
 export function Viewer({ link }) {
@@ -18,6 +23,8 @@ export function Viewer({ link }) {
   const [feedback, setFeedback] = useState("")
   const [manual, setManual] = useState("")
   const connection = useRef(null)
+  const chat = useLiveChat(connection)
+  const chatInfo = chat.model.info
   const snapshot = useRef(null)
   const grant = useRef(null)
   const currentPolicy = useRef(null)
@@ -26,6 +33,8 @@ export function Viewer({ link }) {
   const authorizing = useRef(null)
   const busy = useRef(false)
   const [working, setWorking] = useState(false)
+  const [matchEditor, setMatchEditor] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const path = "/" + link.id
 
   function clearPolicy() {
@@ -45,12 +54,15 @@ export function Viewer({ link }) {
     connectionStatus.current = next
     setStatus(next)
     if (next !== "Connected") {
+      setExpanded(false)
+      chat.clear()
       clearResync()
       grant.current = null
       clearPolicy()
       setFeedback("")
     }
     if (TERMINAL[next] || next === "auth_required") {
+      if (["ended", "revoked", "expired"].includes(next)) forgetParticipant(link.id)
       snapshot.current = null
       setState(null)
       setPassword("")
@@ -72,7 +84,8 @@ export function Viewer({ link }) {
     connection.current = connect({
       id: link.id,
       async authorize() {
-        const { grant: capability } = await liveRequest(path + "/join", { viewer: link.viewer, password: value }, {
+        const key = await participantKey(link.id)
+        const { grant: capability } = await liveRequest(path + "/join", { viewer: link.viewer, password: value, participantKey: key }, {
           signal: AbortSignal.any([lifecycle.signal, AbortSignal.timeout(10000)]),
         })
         if (!lifecycle.signal.aborted) grant.current = capability
@@ -80,6 +93,7 @@ export function Viewer({ link }) {
       },
       onStatus: updateStatus,
       onEvent(event) {
+        chat.receive(event)
         if (event.type === "snapshot") {
           snapshot.current = { state: event.state, version: event.designVersion }
           clearResync()
@@ -158,14 +172,64 @@ export function Viewer({ link }) {
     }
   }
 
+  const preset = state && VIEWPORTS[state.viewport]
+  const sizeAction = matchEditor ? "Fit window" : "Match editor"
+  const toolbarAction = expanded ? "Show preview toolbar" : "Hide preview toolbar"
+  const hasExports = policy && Object.keys(ARTIFACTS).some(format => permits(policy, format))
+  const stale = status !== "Connected" || resyncing
+  const notice = stale ? "Showing the last received preview." : !ownerOnline ? "Owner offline. Showing the last saved design." : ""
+
   return <TooltipProvider delayDuration={350}>
-    <main className="live-viewer">
+    <main className="live-viewer" data-viewing={Boolean(state)} data-expanded={expanded}>
       <header className="live-viewer-header">
-        <div>
+        <div className="live-viewer-details">
           <h1>Live preview</h1>
           <LiveStatus status={status} />
         </div>
-        <ThemeToggle />
+        {chatInfo?.access === "none" && <p className="subtle" role="status">
+          Guest {chatInfo.self.number} · {chatInfo.pending ? "Chat needs owner approval" : "Preview only"}
+        </p>}
+        {state && <ChatDock chat={chat} template={state.template} />}
+        <div className="live-viewer-tools">
+          {preset && <Tooltip label={matchEditor ? sizeAction : "Match editor · " + preset.width + (preset.height ? " × " + preset.height : "") + " px"}>
+            <Button type="button" variant="outline" aria-label={sizeAction} onClick={() => setMatchEditor(!matchEditor)}>
+              {matchEditor ? <Scaling /> : <MonitorSmartphone />}<span>{sizeAction}</span>
+            </Button>
+          </Tooltip>}
+          {hasExports && <Dialog>
+            <DialogTrigger asChild>
+              <Button type="button" variant="outline" aria-label="Exports"><Download /><span>Exports</span></Button>
+            </DialogTrigger>
+            <DialogContent closeLabel="Close exports">
+              <DialogTitle className="live-title">Viewer exports</DialogTitle>
+              <DialogDescription className="subtle">Files and copy options enabled by the owner.</DialogDescription>
+              <section className="live-dialog live-exports" aria-label="Viewer exports">
+                <div className="palette-actions">
+                  {Object.entries(ARTIFACTS).map(([format, [label]]) => permits(policy, format) && <div className="palette-actions" key={format}>
+                    <Button type="button" variant="outline" disabled={working} onClick={() => getArtifact(format, false)}>Download {label}</Button>
+                    {permits(policy, format, true) && <Button type="button" variant="outline" disabled={working} onClick={() => getArtifact(format, true)}>Copy {label}</Button>}
+                  </div>)}
+                </div>
+                {feedback && <p role="status">{feedback}</p>}
+                {manual && <div className="field">
+                  <label htmlFor="live-export-copy">Export text</label>
+                  <textarea id="live-export-copy" readOnly rows={6} value={manual} onFocus={(event) => event.target.select()} />
+                </div>}
+              </section>
+            </DialogContent>
+          </Dialog>}
+          <ThemeToggle />
+        </div>
+        {state && <Tooltip label={toolbarAction}>
+          <Button type="button" variant="outline" size="icon" className="live-viewer-expand" aria-label={toolbarAction}
+            onClick={() => {
+              if (!expanded && chat.model.pane) chat.show(null)
+              setExpanded(!expanded)
+            }}>
+            {expanded ? <ChevronDown /> : <Maximize2 />}
+            {expanded && notice && <span role="status">{stale ? "Syncing…" : "Owner offline"}</span>}
+          </Button>
+        </Tooltip>}
       </header>
       {status === "auth_required" && <form className="live-password" onSubmit={(event) => {
         event.preventDefault()
@@ -178,30 +242,17 @@ export function Viewer({ link }) {
         </div>
         <Button type="submit">Join session</Button>
       </form>}
-      {TERMINAL[status] && <p className="subtle">Ask the owner for a new live preview link.</p>}
+      {status === "removed" && <p className="subtle">The owner removed you from this preview. Ask them to restore access before reloading.</p>}
+      {TERMINAL[status] && status !== "removed" && <p className="subtle">Ask the owner for a new live preview link.</p>}
       {!api && !TERMINAL[status] && <p className="subtle">{messages.service_unavailable}</p>}
       {api && ["Disconnected", "capacity", "throttled"].includes(status) && <div className="live-dialog">
         {messages[status] && <p className="subtle">{messages[status]}</p>}
         <Button type="button" variant="outline" onClick={() => start()}>Retry connection</Button>
       </div>}
-      {state && <div>
-        {(status !== "Connected" || resyncing) && <p className="subtle" role="status">Showing the last received preview.</p>}
-        {status === "Connected" && !resyncing && !ownerOnline && <p className="subtle" role="status">Owner offline. Showing the last saved design.</p>}
-        <SiteViewport design={state} deterrents={policy} />
+      {state && <div className="live-viewer-stage">
+        {!expanded && notice && <p className="subtle" role="status">{notice}</p>}
+        <SiteViewport design={state} deterrents={policy} chat={chat} matchEditor={matchEditor && !expanded} />
       </div>}
-      {policy && Object.entries(ARTIFACTS).some(([format]) => permits(policy, format)) && <section className="live-dialog" aria-label="Viewer exports">
-        <div className="palette-actions">
-          {Object.entries(ARTIFACTS).map(([format, [label]]) => permits(policy, format) && <div className="palette-actions" key={format}>
-            <Button type="button" variant="outline" disabled={working} onClick={() => getArtifact(format, false)}>Download {label}</Button>
-            {permits(policy, format, true) && <Button type="button" variant="outline" disabled={working} onClick={() => getArtifact(format, true)}>Copy {label}</Button>}
-          </div>)}
-        </div>
-        {feedback && <p role="status">{feedback}</p>}
-        {manual && <div className="field">
-          <label htmlFor="live-export-copy">Export text</label>
-          <textarea id="live-export-copy" readOnly rows={6} value={manual} onFocus={(event) => event.target.select()} />
-        </div>}
-      </section>}
     </main>
   </TooltipProvider>
 }

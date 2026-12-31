@@ -2,24 +2,31 @@
 import { previewDocument } from "@/design/preview-document"
 import { TEMPLATES, VIEWPORTS } from "@/design/contract"
 
-const PREVIEW_HEIGHT = 600
-
-export function SiteViewport({ design, deterrents }) {
+export function SiteViewport({ design, deterrents, chat, matchEditor }) {
   const viewport = useRef(null)
-  const frame = useRef(null)
-  const { width, height = PREVIEW_HEIGHT } = VIEWPORTS[design.viewport]
-  const [available, setAvailable] = useState(width)
+  const frame = chat.frame
+  const inspect = Boolean(deterrents?.contextMenu || deterrents?.shortcuts || chat.model.info?.people)
+  const { width, height } = VIEWPORTS[design.viewport]
+  const [available, setAvailable] = useState(null)
   const source = useMemo(() => previewDocument(design), [design])
-  const scale = Math.max(0.7, Math.min(1, available / width))
 
   useLayoutEffect(() => {
+    if (!matchEditor) return
     const region = viewport.current
-    const measure = () => setAvailable(region.clientWidth)
+    const measure = () => setAvailable({ width: region.clientWidth, height: region.clientHeight })
     const observer = new ResizeObserver(measure)
     observer.observe(region)
     measure()
     return () => observer.disconnect()
-  }, [])
+  }, [matchEditor])
+
+  // Let the website use the viewer's native breakpoints. Scale only when
+  // the viewer explicitly wants to inspect the editor's device dimensions.
+  let size
+  if (matchEditor && available?.width && available.height) {
+    const scale = Math.min(1, available.width / width, height ? available.height / height : 1)
+    size = { height: height ? undefined : available.height / scale, transform: "scale(" + scale + ")" }
+  }
 
   useLayoutEffect(() => {
     if (!deterrents?.contextMenu && !deterrents?.shortcuts) return
@@ -50,20 +57,19 @@ export function SiteViewport({ design, deterrents }) {
       listen(frameDocument, "removeEventListener")
       iframe.removeEventListener("load", loaded)
     }
-  }, [deterrents])
+  }, [deterrents, inspect])
 
-  return <div ref={viewport} className="site-viewport live-site-viewport" tabIndex={0} role="region" aria-label="Scrollable website preview">
-    <div className="site-viewport-stage" style={{ width: width * scale, height: height * scale }}>
-      <iframe
-        ref={frame}
-        title={TEMPLATES[design.template] + " preview"}
-        sandbox={deterrents?.contextMenu || deterrents?.shortcuts ? "allow-same-origin" : ""}
-        referrerPolicy="no-referrer"
-        width={width}
-        height={height}
-        srcDoc={source}
-        style={{ transform: `scale(${scale})` }}
-      />
-    </div>
+  return <div ref={viewport} className="live-site-viewport" role="region" aria-label="Scrollable website preview">
+    <iframe
+      key={String(inspect)}
+      ref={frame}
+      title={TEMPLATES[design.template] + " preview"}
+      sandbox={inspect ? "allow-same-origin" : ""}
+      referrerPolicy="no-referrer"
+      width={width}
+      height={height}
+      srcDoc={source}
+      style={size ?? { width: "100%", height: "100%" }}
+    />
   </div>
 }

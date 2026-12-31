@@ -43,14 +43,21 @@ function grantKey(room) {
   return crypto.subtle.importKey("raw", decode(room.grantKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"])
 }
 
-export async function issueGrant(room) {
-  const nonce = secret()
+// Only the join endpoint sees the private browser key. Bind its room-specific
+// public ID into the signed grant so a socket cannot claim a different guest.
+export async function participantId(room, key) {
+  return (await capabilityDigest("guest:" + room.viewer + ":" + key)).slice(0, 24)
+}
+
+export async function issueGrant(room, participant = "") {
+  const nonce = secret() + (participant ? "." + participant : "")
   const signature = await crypto.subtle.sign("HMAC", await grantKey(room), bytes(nonce))
   return nonce + "." + hex(signature)
 }
 
-export async function matchesGrant(grant, room) {
-  if (typeof grant !== "string" || !/^[a-f0-9]{48}\.[a-f0-9]{64}$/.test(grant) || !room.grantKey) return false
-  const [nonce, signature] = grant.split(".")
-  return crypto.subtle.verify("HMAC", await grantKey(room), decode(signature), bytes(nonce))
+export async function verifyGrant(grant, room) {
+  if (typeof grant !== "string" || !/^[a-f0-9]{48}(\.[a-f0-9]{24})?\.[a-f0-9]{64}$/.test(grant) || !room.grantKey) return null
+  const signed = grant.slice(0, -65)
+  if (!await crypto.subtle.verify("HMAC", await grantKey(room), decode(grant.slice(-64)), bytes(signed))) return null
+  return { participant: signed.split(".")[1] }
 }

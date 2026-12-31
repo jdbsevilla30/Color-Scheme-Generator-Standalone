@@ -131,7 +131,7 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
             setCustomizing(false)
             customizeButton.current.focus()
           }} />
-        <PreviewFrame {...frameProps} height={height} liveGradientRef={liveGradientRef} />
+        <PreviewFrame {...frameProps} height={height} liveGradientRef={liveGradientRef} liveFrame={owner.chat.frame} />
       </div>
       {fullscreen && <FullscreenPreview frameProps={frameProps} onClose={() => {
         setFullscreen(false)

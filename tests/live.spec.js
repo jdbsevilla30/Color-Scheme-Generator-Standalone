@@ -22,6 +22,70 @@ async function send(request, path, data, { bearer, method = "POST", from = origi
   })
 }
 
+async function expectWindowFit(page, expanded = false) {
+  await expect.poll(() => page.locator("iframe").evaluate((frame, expanded) => {
+    const { left, top, right, bottom } = frame.getBoundingClientRect()
+    const start = expanded ? 0 : document.querySelector(".live-viewer-header").getBoundingClientRect().bottom
+    const root = document.documentElement
+    return [left, top - start, innerWidth - right, innerHeight - bottom,
+      root.scrollWidth - innerWidth, root.scrollHeight - innerHeight].map(value => Math.round(Math.abs(value)))
+  }, expanded)).toEqual([0, 0, 0, 0, 0, 0])
+}
+
+test("shared previews fill the window and can switch to the editor's device size", async ({ page, browser }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
+  })
+  await page.goto(designShareUrl(fixture({ template: "event" }), origin))
+  await button(page, "Share preview").click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Enable Live Preview").check()
+  await button(dialog, "Start session").click()
+  await expect(dialog.getByText("Connected", { exact: true })).toBeVisible()
+  const href = await roomLink(dialog)
+  await button(dialog, "Done").click()
+  const guest = await browser.newPage()
+  try {
+    await guest.goto(href)
+    const site = guest.frameLocator("iframe")
+    await expect(site.locator("h1")).toHaveText("A one-day forum on open neighborhood data.")
+    await expect(button(guest, "Live chat")).toBeVisible()
+    for (const [width, height] of [[1920, 950], [1280, 720], [768, 1024], [320, 720], [844, 390]]) {
+      await guest.setViewportSize({ width, height })
+      await expectWindowFit(guest)
+      expect(await site.locator("html").evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true)
+      await site.getByText("Back to top").click({ trial: true })
+    }
+    const email = site.getByLabel("Your email")
+    await email.fill("check@example.test")
+    await button(guest, "Hide preview toolbar").click()
+    await expectWindowFit(guest, true)
+    await guest.setViewportSize({ width: 375, height: 812 })
+    await expectWindowFit(guest, true)
+    await button(guest, "Show preview toolbar").click()
+    await expectWindowFit(guest)
+    await expect(email).toHaveValue("check@example.test")
+
+    await guest.setViewportSize({ width: 1280, height: 800 })
+    await page.getByLabel("Viewport").selectOption("mobile")
+    await expect(guest.locator("iframe")).toHaveAttribute("width", "375")
+    await expectWindowFit(guest)
+    await button(guest, "Match editor").click()
+    await expect.poll(() => guest.locator("iframe").evaluate(frame => frame.clientWidth)).toBe(375)
+    await page.getByLabel("Viewport").selectOption("1080p")
+    await expect.poll(() => guest.locator("iframe").evaluate(frame => [frame.clientWidth, frame.clientHeight])).toEqual([1920, 1080])
+    const box = await guest.locator("iframe").boundingBox()
+    expect(box.width / box.height).toBeCloseTo(16 / 9)
+    expect(box.y + box.height).toBeLessThanOrEqual(800)
+    await button(guest, "Fit window").click()
+    await expectWindowFit(guest)
+    await button(page, "Share preview").click()
+    await button(dialog, "End session").click()
+    await button(dialog, "Confirm end session").click()
+    await expect(guest.locator("iframe")).toHaveCount(0)
+  } finally { await guest.close() }
+})
+
 test("editor shares to separate mobile and desktop viewers and restores after reload", async ({ page, browser, request }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
@@ -102,7 +166,12 @@ test("editor shares to separate mobile and desktop viewers and restores after re
     await dialog.getByLabel("Allow app-provided copy").check()
     await button(dialog, "Apply live settings").click()
     await expect(dialog.getByText("Live settings updated.")).toBeVisible()
+    await expectWindowFit(first)
+    await button(first, "Exports").click()
     await expect(button(first, "Download Website ZIP")).toBeVisible()
+    const download = first.waitForEvent("download")
+    await button(first, "Download Website ZIP").click()
+    expect((await download).suggestedFilename()).toBe("website.zip")
 
     const response = await send(request, path + "/artifact", { format: "website.zip", copy: false }, { bearer: grant })
     expect(response.ok()).toBe(true)
@@ -291,6 +360,11 @@ test("socket authentication fences old owners and rejects stale revisions", asyn
   ]))
   const [snapshot] = await messages("viewer")
   expect(Object.keys(snapshot.state.palette)).toEqual(["colors", "roles"])
+  await frame("viewer", { type: "chat_post", text: "Preview-only grant", requestId: secret() })
+  await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "chat_error", code: "forbidden" }),
+  ]))
+  expect((await messages("viewer")).some(({ type }) => type === "chat_history" || type === "chat_info")).toBe(false)
   await frame("viewer", publish)
   await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
     expect.objectContaining({ type: "error", code: "invalid" }),
@@ -339,11 +413,17 @@ test("idle sessions expire through the alarm and authenticated joins receive the
   test.setTimeout(75000)
   const credentials = { id: secret(16), owner: secret(), viewer: secret() }
   const path = "/" + credentials.id
-  expect((await send(request, "", { ...credentials, state: fixture(), settings: { durationMs: 60000 } })).status()).toBe(201)
+  expect((await send(request, "", { ...credentials, state: fixture(), settings: { durationMs: 60000, chatMode: "open" } })).status()).toBe(201)
   await page.goto(liveUrl(origin, credentials))
   await expect(page.getByText("Connected", { exact: true })).toBeVisible()
+  await button(page, "Live chat").click()
+  await page.getByLabel("Chat message").fill("Temporary feedback")
+  await button(page, "Send message").click()
+  await expect(page.getByText("Temporary feedback")).toBeVisible()
   await expect(page.getByText("Expired", { exact: true })).toBeVisible({ timeout: 65000 })
   await expect(page.locator("iframe")).toHaveCount(0)
+  await expect(page.getByText("Temporary feedback")).toHaveCount(0)
+  expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith("color-scheme-live-guest-")))).toBe(false)
   const expired = await send(request, path + "/join", { viewer: credentials.viewer })
   expect(expired.status()).toBe(410)
   expect(await expired.json()).toEqual({ code: "expired" })
@@ -374,6 +454,9 @@ test("a live preview pauses across projects and reconnects to the latest design 
     await expect(heading(viewer, "I build tools for curious people.")).toBeVisible()
     await button(page, "Close project").click()
     await expect(viewer.getByText(/Owner offline/)).toBeVisible()
+    await button(viewer, "Hide preview toolbar").click()
+    await expect(viewer.getByText("Owner offline", { exact: true })).toBeVisible()
+    await expectWindowFit(viewer, true)
     await page.locator("#design-template").selectOption("travel")
     await button(page, "Customize website").click()
     await page.getByLabel("Main heading", { exact: true }).fill("Personal draft")

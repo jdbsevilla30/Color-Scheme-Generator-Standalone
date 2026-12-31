@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { sharedDesign } from "../design/contract.js"
 import { api, connect, liveRequest, messages, readOwner, saveOwner } from "./client.js"
 import { changesBetween, secret, TERMINAL } from "./protocol.js"
+import { useLiveChat } from "./use-chat.js"
 
 export function useLiveOwner(design, restoreDesign, scope = "") {
   const [session, setSession] = useState(() => readOwner(scope))
@@ -12,6 +13,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
   const [working, setWorking] = useState(false)
   const latest = useRef(design)
   const controller = useRef(null)
+  const chat = useLiveChat(controller)
   const acknowledged = useRef(null)
   const flight = useRef(null)
   const timer = useRef(null)
@@ -49,6 +51,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
 
   function open(current) {
     controller.current?.stop()
+    chat.clear()
     clearPublish()
     setStatus("Reconnecting")
     controller.current = connect({
@@ -60,6 +63,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
           setError("")
           return
         }
+        chat.clear()
         clearPublish()
         viewerCount.current = 0
         setInfo((previous) => previous && { ...previous, viewerCount: 0 })
@@ -69,6 +73,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
         } else if (messages[next]) setError(messages[next])
       },
       onEvent(event) {
+        chat.receive(event)
         if (event.type === "snapshot") {
           if (needsRestore.current) {
             // Keep an equivalent local session, including its private uploads.
@@ -155,6 +160,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
       if (update) setInfo((previous) => previous && data.policyVersion >= previous.policyVersion ? { ...previous, ...data } : previous)
       else {
         controller.current?.stop()
+        chat.clear()
         clearPublish()
         remember(null)
         setInfo(null)
@@ -168,6 +174,7 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
       }
       if (TERMINAL[failure.code]) {
         controller.current?.stop()
+        chat.clear()
         clearPublish()
         remember(null)
         setInfo(null)
@@ -180,5 +187,5 @@ export function useLiveOwner(design, restoreDesign, scope = "") {
     }
   }
 
-  return { available: Boolean(api), enabled, setEnabled, session, status, info, error, working, start, manage, retry: () => open(session) }
+  return { available: Boolean(api), enabled, setEnabled, session, status, info, chat, error, working, start, manage, retry: () => open(session) }
 }

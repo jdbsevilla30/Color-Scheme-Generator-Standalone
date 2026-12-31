@@ -226,7 +226,14 @@ h2 { font-size: 1.125rem; font-weight: 750; line-height: 1.3; letter-spacing: -.
 .site-viewport[data-fullscreen="true"] :is(.site-viewport-stage, iframe) { width: 100%; height: 100%; }
 html:has(.preview-fullscreen[open]) { overflow: hidden; }
 body:has(.preview-fullscreen[open]) { padding-inline-end: var(--preview-scrollbar-width, 0px); }
-.live-site-viewport { overflow: auto; }
+.live-site-viewport {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: clip;
+  background: var(--muted);
+}
+.live-site-viewport iframe { display: block; max-width: none; border: 0; }
 .live-title { padding-inline-end: 32px; font-size: 1.1rem; font-weight: 650; }
 .live-dialog { display: grid; gap: 10px; justify-items: start; width: 100%; }
 .live-title + p { margin-block: 4px 14px; }
@@ -237,12 +244,47 @@ body:has(.preview-fullscreen[open]) { padding-inline-end: var(--preview-scrollba
 .live-status { display: inline-flex; align-items: center; gap: 7px; font-size: .875rem; }
 .live-status::before { border-radius: 50%; content: ""; width: 7px; height: 7px; background: var(--muted-foreground); }
 .live-status[data-connected="true"]::before { background: var(--success); }
-.live-viewer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: min(100%, 1480px); margin-inline: auto; padding: 16px; }
-.live-viewer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.live-viewer-header h1 { font-size: 1.25rem; font-weight: 650; }
+.live-viewer { display: flex; flex-direction: column; }
+.live-viewer[data-viewing="false"] { gap: 12px; padding: 16px; }
+.live-viewer[data-viewing="true"] { height: 100vh; height: 100dvh; }
+.live-viewer-stage { display: flex; flex-direction: column; }
+.live-viewer-stage, .live-site-viewport { flex: 1; min-height: 0; min-width: 0; }
+.live-viewer-stage > p, .live-viewer[data-viewing="true"] > .live-dialog { margin: 0; padding: 8px 16px; }
+.live-viewer-header, .live-viewer-tools { display: flex; align-items: center; gap: 8px; }
+.live-viewer[data-viewing="true"] .live-viewer-header { padding: 8px 16px; background: var(--popover); border-bottom: 1px solid var(--border); }
+.live-viewer-details { display: flex; align-items: center; flex-wrap: wrap; min-width: 0; gap: 2px 16px; margin-right: auto; }
+.live-viewer-details h1 { font-size: 1rem; font-weight: 650; }
+.live-viewer-header > .subtle { margin: 0; }
+.live-viewer-header > .chat-launch { position: relative; inset: auto; z-index: auto; height: 40px; border-radius: var(--radius-md); box-shadow: none; }
+.live-viewer[data-expanded="true"] .live-viewer-header {
+  position: fixed;
+  z-index: 20;
+  inset: env(safe-area-inset-top) 0 auto;
+  margin-inline: auto;
+  width: max-content;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.live-viewer[data-expanded="true"] .live-viewer-expand { height: 24px; width: auto; min-width: 52px; padding-inline: 10px; border-radius: 0 0 10px 10px; font-size: .75rem; }
+.live-viewer[data-expanded="true"] .live-viewer-header > :is(.live-viewer-details, .subtle, .live-viewer-tools, .chat-launch) { display: none; }
+.live-exports > .palette-actions { display: grid; width: 100%; }
+.live-exports .palette-actions .palette-actions { justify-content: space-between; }
+@media (max-width: 640px) {
+  .live-viewer[data-viewing="true"][data-expanded="false"] .live-viewer-header { padding: 6px 8px; }
+  .live-viewer-header, .live-viewer-tools { gap: 4px; }
+  .live-viewer-header { flex-wrap: wrap; }
+  .live-viewer-header > .subtle { order: 1; width: 100%; }
+  .live-viewer-header > button, .live-viewer-header > .chat-launch, .live-viewer-tools > button { width: 36px; height: 36px; padding: 0; }
+  .live-viewer-tools > button span, .live-viewer-header .chat-launch-label { display: none; }
+  .live-viewer-header > .chat-launch .chat-unread { position: absolute; top: -6px; right: -4px; }
+  .live-viewer-details { flex: 1; column-gap: 10px; }
+  .live-viewer-details h1 { font-size: .9375rem; }
+  .live-viewer-details .live-status { font-size: .8125rem; }
+}
 .live-password { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
 .live-password .field { width: min(100%, 280px); }
-.live-viewer textarea { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px; }
+.live-exports textarea { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px; }
 .role-mode { margin-bottom: 8px; }
 .role-color { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .role-color input { width: 40px; padding: 4px; }
