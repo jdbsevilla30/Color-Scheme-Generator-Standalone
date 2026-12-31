@@ -21,9 +21,8 @@ export function ProjectDialog({ workspace, session, live }) {
 
   return <Dialog open onOpenChange={value => { if (!value) setPanel("") }}>
     <DialogContent ref={content} className="project-dialog" closeLabel="Close projects" onOpenAutoFocus={event => {
-      // Focusing the icon-only close button opens its tooltip and consumes
-      // the first Escape when the dialog was opened from the keyboard.
-      const start = content.current?.querySelector('button[aria-pressed="true"]')
+      const start = content.current?.querySelector('button[aria-pressed="true"], [data-dialog-focus]') ??
+        content.current?.querySelector('[data-slot="dialog-title"]')
       if (start) {
         event.preventDefault()
         start.focus({ preventScroll: true })
@@ -40,7 +39,7 @@ export function ProjectDialog({ workspace, session, live }) {
       <DialogTitle className="project-dialog-heading">{title}</DialogTitle>
       <DialogDescription className="subtle">
         {current ? (current.access.cloud ? "Cloud" : "This device") + " · Version " + current.record.revision
-          : "Organize designs, keep versions and invite collaborators."}
+          : "Organize designs in folders and save named versions."}
       </DialogDescription>
       {current && <nav className="project-nav" aria-label="Project tools">
         {sections.map(name => <button key={name} aria-pressed={page === name}

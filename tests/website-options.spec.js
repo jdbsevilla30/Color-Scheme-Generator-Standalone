@@ -189,6 +189,7 @@ test("the Style checkbox, gradient editor and solid color action share one rever
   await enabled.check()
   await expect(target).toHaveValue("buttons")
   await button(panel(page), "Reset style").click()
+  await button(page, "Confirm reset").click()
   await expect(enabled).not.toBeChecked()
   await expect(page.locator(".gradient-preview")).toHaveCSS("background-image", edited)
   await button(page, "Reset gradient").click()

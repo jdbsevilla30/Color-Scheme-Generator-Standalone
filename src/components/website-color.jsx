@@ -37,58 +37,67 @@ function ColorEditor({ id, title, color, source, canReset, colors, sample, onCha
     <form className="element-color-editor" onSubmit={event => {
       event.preventDefault()
       if (commit()) onDone()
-      else document.getElementById(id + "-hex")?.focus()
+      else {
+        const hex = document.getElementById(id + "-hex")
+        hex?.focus({ preventScroll: true })
+        requestAnimationFrame(() => hex?.closest(".field")?.scrollIntoView({ block: "nearest" }))
+      }
     }}>
-      <div className="element-color-title">
-        <h4 id={id}>{title}</h4>
-        <span className="subtle" aria-live="polite">
-          {linked ? "Swatch " + (source + 1) : source ? "Custom" : color ? "Inherited" : "Off"}
-        </span>
-      </div>
-      <div className="field">
-        <span className="field-label" id={id + "-palette"}>Link to a palette color</span>
-        <RadioGroup.Root className="element-palette" aria-labelledby={id + "-palette"}
-          value={linked ? String(source) : ""} onValueChange={value => choose(Number(value))}>
-          {colors.map((hex, index) => {
-            const label = `Swatch ${index + 1}, ${hex}`
-            return (
-              <Tooltip key={index} label={label}>
-                <RadioGroup.Item value={String(index)} aria-label={label} style={{ background: hex, color: buttonTextColor(hex) }}>
-                  <RadioGroup.Indicator><Check size={18} /></RadioGroup.Indicator>
-                </RadioGroup.Item>
-              </Tooltip>
-            )
-          })}
-        </RadioGroup.Root>
-      </div>
-      <div className="field">
-        <div className="element-hex-label">
-          <label className="field-label" htmlFor={id + "-hex"}>Custom HEX</label>
-          {sample && <span className="element-contrast">
-            <span aria-hidden="true" style={{ color: sample[0], background: sample[1] }}>Aa</span>
-            <span className="sr-only">Text contrast </span>{formatRatio(contrastRatio(...sample))}
-          </span>}
+      <div className="element-color-fields">
+        <div className="element-color-title">
+          <h4 id={id}>{title}</h4>
+          <span className="subtle" aria-live="polite">
+            {linked ? "Swatch " + (source + 1) : source ? "Custom" : color ? "Inherited" : "Off"}
+          </span>
         </div>
-        <div className="seed-control">
-          <Input type="color" aria-label="Pick a custom color" value={fallback.toLowerCase()}
-            onChange={event => choose(event.target.value.toUpperCase())} />
-          <Input id={id + "-hex"} name="hex" value={draft ?? color ?? ""} placeholder="#000000"
-            autoComplete="off" spellCheck={false} aria-invalid={invalid} aria-describedby={invalid ? id + "-error" : undefined}
-            onChange={event => {
-              const text = event.target.value
-              setDraft(text)
-              setInvalid(false)
-              const hex = normalizeHex(text)
-              if (hex && text.trim().replace(/^#/, "").length === 6) onChange(hex)
-            }} onBlur={commit} />
+        <div className="field">
+          <span className="field-label" id={id + "-palette"}>Link to a palette color</span>
+          <RadioGroup.Root className="element-palette" aria-labelledby={id + "-palette"}
+            value={linked ? String(source) : ""} onValueChange={value => choose(Number(value))}>
+            {colors.map((hex, index) => {
+              const label = `Swatch ${index + 1}, ${hex}`
+              return (
+                <Tooltip key={index} label={label}>
+                  <RadioGroup.Item value={String(index)} aria-label={label} style={{ background: hex, color: buttonTextColor(hex) }}>
+                    <RadioGroup.Indicator><Check size={18} /></RadioGroup.Indicator>
+                  </RadioGroup.Item>
+                </Tooltip>
+              )
+            })}
+          </RadioGroup.Root>
         </div>
-        {invalid && <p className="field-error" id={id + "-error"} role="alert">Enter 3 or 6 hex digits.</p>}
+        <div className="field">
+          <div className="element-hex-label">
+            <label className="field-label" htmlFor={id + "-hex"}>Custom HEX</label>
+            {sample && <span className="element-contrast">
+              <span aria-hidden="true" style={{ color: sample[0], background: sample[1] }}>Aa</span>
+              <span className="sr-only">Text contrast </span>{formatRatio(contrastRatio(...sample))}
+            </span>}
+          </div>
+          <div className="seed-control">
+            <Input type="color" aria-label="Pick a custom color" value={fallback.toLowerCase()}
+              onChange={event => choose(event.target.value.toUpperCase())} />
+            <Input id={id + "-hex"} name="hex" value={draft ?? color ?? ""} placeholder="#000000"
+              autoComplete="off" spellCheck={false} aria-invalid={invalid} aria-describedby={invalid ? id + "-error" : undefined}
+              onChange={event => {
+                const text = event.target.value
+                setDraft(text)
+                setInvalid(false)
+                const hex = normalizeHex(text)
+                if (hex && text.trim().replace(/^#/, "").length === 6) onChange(hex)
+              }} onBlur={event => {
+                // Let the action finish before validation moves the buttons.
+                if (!event.relatedTarget?.closest?.(".element-color-actions")) commit()
+              }} />
+          </div>
+          {invalid && <p className="field-error" id={id + "-error"} role="alert">Enter 3 or 6 hex digits.</p>}
+        </div>
+        {note && <p className="subtle">{note}</p>}
+        {onClearPlacement && <div className="gradient-reminder">
+          <p className="subtle">A gradient covers this fill. You can keep the gradient in Color tools for later.</p>
+          <Button type="button" variant="outline" size="compact" onClick={onClearPlacement}>Use solid color</Button>
+        </div>}
       </div>
-      {note && <p className="subtle">{note}</p>}
-      {onClearPlacement && <div className="gradient-reminder">
-        <p className="subtle">A gradient covers this fill. You can keep the gradient in Color tools for later.</p>
-        <Button type="button" variant="outline" size="compact" onClick={onClearPlacement}>Use solid color</Button>
-      </div>}
       <div className="element-color-actions">
         <Button type="button" variant="ghost" size="compact" disabled={!canReset}
           onClick={() => choose(undefined)}><RotateCcw /> Reset color</Button>

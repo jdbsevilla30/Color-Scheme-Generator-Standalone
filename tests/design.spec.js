@@ -173,7 +173,7 @@ test("copied preview and palette links restore with blocked storage and no API c
       await expect(visitor.getByLabel("Viewport")).toHaveValue("tablet")
     }
     await page.getByRole("button", { name: "Done", exact: true }).click()
-    await page.getByRole("button", { name: "Copy share link", exact: true }).click()
+    await page.getByRole("button", { name: "Copy palette link", exact: true }).click()
     const legacy = await page.evaluate(() => navigator.clipboard.readText())
     expect(new URL(legacy).searchParams.has("design")).toBe(false)
     await visitor.goto(legacy.replace("#", "&design=%ZZ#"))
@@ -291,4 +291,7 @@ test("live preview button explains how to recover when a popup is blocked", asyn
   await page.goto(designShareUrl(fixture(), project))
   await page.getByRole("button", { name: "Open live preview" }).click()
   await expect(page.getByText("Allow pop-ups for this site, then choose Open live preview again.")).toBeVisible()
+  const message = await page.locator(".design-toolbar .field-error").boundingBox()
+  const actions = await page.locator(".design-toolbar .palette-actions").boundingBox()
+  expect(message.y).toBeGreaterThanOrEqual(actions.y + actions.height)
 })

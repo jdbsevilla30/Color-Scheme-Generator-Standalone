@@ -6,7 +6,12 @@ export const DropdownMenuTrigger = Primitive.Trigger
 export function DropdownMenuContent({ children }) {
   return (
     <Primitive.Portal>
-      <Primitive.Content align="end" sideOffset={5} className="z-20 max-h-(--radix-dropdown-menu-content-available-height) min-w-40 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+      <Primitive.Content align="end" sideOffset={5} onCloseAutoFocus={event => {
+        // A command can move focus to a new field before the menu finishes closing.
+        if (event.target instanceof Node && document.activeElement !== document.body && !event.target.contains(document.activeElement)) {
+          event.preventDefault()
+        }
+      }} className="z-20 max-h-(--radix-dropdown-menu-content-available-height) min-w-40 overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
         {children}
       </Primitive.Content>
     </Primitive.Portal>

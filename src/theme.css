@@ -11,6 +11,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-border: var(--border);
+  --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
   --radius-md: 0.375rem;
@@ -26,6 +27,7 @@
   --primary: #27272a;
   --primary-foreground: #fafafa;
   --border: #dedee2;
+  --input: #797980;
   --ring: #7453c4;
   --destructive: #b42318;
   --success: #176444;
@@ -41,6 +43,7 @@
   --primary: #f4f4f5;
   --primary-foreground: #18181b;
   --border: #36363b;
+  --input: #909097;
   --ring: #bb9cf8;
   --destructive: #fda29b;
   --success: #86d9ad;
@@ -50,4 +53,24 @@
   body { @apply bg-background font-sans text-foreground antialiased; }
   button:not(:disabled), summary, select, input[type="color"] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+/* A selected segment needs a visible mark as well as a background change. */
+:is(.tool-tabs, .gradient-types, .system-theme, .project-switch) :is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) {
+  border-bottom: 3px solid var(--primary);
+  padding-top: 3px;
+}
+
+@media (forced-colors: active) {
+  /* Preserve the palette itself. Controls and captions keep system colors. */
+  .swatch-fill, .history-strip i, .harmony-strip i, .image-colors i,
+  .shade > span:first-child, .shade-option i, .color-select i, .fix-values i, .vision-strip i,
+  .gradient-preview, .gradient-track, .gradient-handle > span, .stop-list button,
+  .system-colors button > span, .element-color > i, .element-palette button,
+  .element-contrast > span[aria-hidden], .contrast-sample {
+    forced-color-adjust: none;
+  }
+  .swatch-copy:focus-visible { outline-color: Highlight; }
+  .swatch-copy:focus-visible .swatch-fill { box-shadow: inset 0 0 0 5px Canvas; }
+  .element-palette button:focus-visible, .stop-list button:focus-visible { outline-color: Highlight; }
 }

@@ -1,5 +1,5 @@
 ﻿import { ChevronDown, Download, Link2 } from "lucide-react"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -21,6 +21,7 @@ function Choice({ id, label, value, options, onChange }) {
 export function DesignToolbar({ design, outputDesign, owner, onSettings, onAssignment, siteMode, onSiteModeChange, onShare, onExport, onDownload, onSystem }) {
   const hasUploads = Boolean(design.media?.logoUpload || design.media?.imageUpload)
   const exportButton = useRef(null)
+  const [popupBlocked, setPopupBlocked] = useState(false)
   return <div className="design-toolbar">
     <Choice id="design-template" label="Template" value={design.template} options={TEMPLATES} onChange={(template) => onSettings({ template })} />
     <Choice id="design-viewport" label="Viewport" value={design.viewport} options={
@@ -36,7 +37,7 @@ export function DesignToolbar({ design, outputDesign, owner, onSettings, onAssig
     <div className="palette-actions">
       <Button type="button" variant="outline" aria-describedby={hasUploads ? "preview-media-note" : undefined}
         onClick={onShare}><Link2 /> Copy preview link</Button>
-      <LivePreviewWindow design={outputDesign} />
+      <LivePreviewWindow design={outputDesign} onBlocked={setPopupBlocked} />
       <ShareDialog design={outputDesign} owner={owner} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -54,6 +55,7 @@ export function DesignToolbar({ design, outputDesign, owner, onSettings, onAssig
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
+    {popupBlocked && <p className="field-error" role="status">Allow pop-ups for this site, then choose Open live preview again.</p>}
     {hasUploads && <p className="subtle" id="preview-media-note">Preview links use preset artwork. Live sharing also excludes your uploads. Download the website ZIP to include your uploaded images.</p>}
   </div>
 }

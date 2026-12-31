@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test"
+import { readSharedDesign } from "../src/design/sharing.js"
 
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 const dialog = page => page.getByRole("dialog")
@@ -16,6 +17,40 @@ async function start(page, name) {
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.goto(process.env.PREVIEW_TEST_URL ?? baseURL ?? "http://127.0.0.1:5173/")
+})
+
+test("local projects share a preview snapshot directly without uploads or project history", async ({ page, browser }) => {
+  await start(page, "Preview test")
+  await button(page, "Customize website").click()
+  await label(page, "Main heading").fill("Visit the forest")
+  await page.getByRole("tab", { name: "Media", exact: true }).click()
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas")
+    canvas.getContext("2d").fillRect(0, 0, 18, 18)
+    return canvas.toDataURL().split(",")[1]
+  })
+  await label(page, "Choose logo").setInputFiles({ name: "local.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") })
+  await expect(button(page, "Remove uploaded logo")).toBeVisible()
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async () => { throw new Error("Denied") } },
+  }))
+  await button(page, "Share project").click()
+  await expect(dialog(page)).toContainText("Uploaded images and their descriptions stay on this device")
+  await button(dialog(page), "Copy preview link").click()
+  const link = label(page, "Preview snapshot link")
+  await expect(link).toBeFocused()
+  expect(await link.evaluate(field => field.selectionStart === 0 && field.selectionEnd === field.value.length)).toBe(true)
+  const href = await link.inputValue()
+  const snapshot = readSharedDesign(href).design
+  expect(snapshot.content.heading).toBe("Visit the forest")
+  expect(snapshot.media?.logoUpload).toBeUndefined()
+  expect(new URL(href).hash).not.toMatch(/project|library/)
+  const recipient = await browser.newPage()
+  try {
+    await recipient.goto(href)
+    await expect(recipient.frameLocator("#website-viewport iframe").locator("h1")).toHaveText("Visit the forest")
+    await expect(recipient.locator(".project-bar")).toHaveCount(0)
+  } finally { await recipient.close() }
 })
 
 test("create, find, rename, move and delete local projects without overwriting the personal session", async ({ page }) => {
@@ -60,7 +95,7 @@ test("create, find, rename, move and delete local projects without overwriting t
   await button(page, "Delete folder").click()
   await button(page, "Confirm delete").click()
   await expect(button(page, "Manage folder Archive")).toHaveCount(0)
-  await button(page, "Open project Canoe v2").click()
+  await button(page, /^Open project Canoe v2/).click()
   await expect(page.locator("#design-template")).toHaveValue("pricing")
   await button(page, "Projects").click()
   await button(page, "Manage project Canoe v2").click()
@@ -89,8 +124,9 @@ test("checkpoints, local artwork, swatch comments and rollback survive refresh",
   await label(page, "Version name").fill("Before redesign")
   await button(page, "Save version").click()
   await expect(dialog(page)).toContainText("Named version saved.")
-  const version = await dialog(page).locator(".version-row").filter({ hasText: "Before redesign" }).getAttribute("aria-label")
-  const number = version.split(" ").at(-1)
+  await expect(label(page, "Version name")).toBeFocused()
+  const version = button(page, /^Preview version \d+ Before redesign/)
+  const number = (await version.locator(".project-revision").innerText()).split("v").at(-1)
   await button(page, "Close projects").click()
   await page.locator("#design-template").selectOption("travel")
   await button(page, "Remove uploaded logo").click()
@@ -101,15 +137,17 @@ test("checkpoints, local artwork, swatch comments and rollback survive refresh",
   await label(page, "Comment").fill("Please keep the dark green.")
   await button(page, "Post comment").click()
   await expect(dialog(page)).toContainText("Swatch 1 · #17362C")
+  await expect(label(page, "Comment")).toBeFocused()
   await button(page, "Reply").click()
   await label(page, "Reply").fill("Kept it.")
   await button(page, "Post reply").click()
   await expect(dialog(page)).toContainText("Kept it.")
+  await expect(label(page, "Comment")).toBeFocused()
   await button(page, "Resolve").click()
   await button(page, "Resolved (1)").click()
   await button(page, "Reopen").click()
   await button(page, "History").click()
-  await button(page, version).click()
+  await version.click()
   await expect(dialog(page).locator("iframe")).toBeVisible()
   await button(page, "Restore version " + number).click()
   await expect(dialog(page)).toContainText("Restored version " + number + " as version")
@@ -166,7 +204,7 @@ test("local tabs receive saved versions, reject stale management changes and sto
   const other = await context.newPage()
   await other.goto(url)
   await button(other, "Projects").click()
-  await button(other, "Open project Studio").click()
+  await button(other, /^Open project Studio/).click()
   await expect(bar(other)).toContainText("Studio")
   await button(page, "Projects").click()
   await button(page, "Manage project Studio").click()

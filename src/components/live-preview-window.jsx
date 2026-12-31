@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react"
+﻿import { useEffect, useRef } from "react"
 import { ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { previewDocument } from "@/design/preview-document"
@@ -14,9 +14,8 @@ function updatePreview({ document, frame }, design) {
   frame.srcdoc = previewDocument(design)
 }
 
-export function LivePreviewWindow({ design }) {
+export function LivePreviewWindow({ design, onBlocked }) {
   const preview = useRef(null)
-  const [blocked, setBlocked] = useState(false)
 
   useEffect(() => {
     if (preview.current && !preview.current.window.closed) updatePreview(preview.current, design)
@@ -30,7 +29,7 @@ export function LivePreviewWindow({ design }) {
 
     const { width } = VIEWPORTS[design.viewport]
     const popup = window.open("about:blank", "_blank", `popup,width=${Math.max(480, width)},height=850`)
-    setBlocked(!popup)
+    onBlocked(!popup)
     if (!popup) return
 
     popup.opener = null
@@ -48,8 +47,5 @@ export function LivePreviewWindow({ design }) {
     popup.focus()
   }
 
-  return <>
-    <Button type="button" variant="outline" onClick={openPreview}><ExternalLink /> Open live preview</Button>
-    {blocked && <p className="field-error" role="status">Allow pop-ups for this site, then choose Open live preview again.</p>}
-  </>
+  return <Button type="button" variant="outline" onClick={openPreview}><ExternalLink /> Open live preview</Button>
 }

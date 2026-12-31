@@ -172,6 +172,7 @@ test("typing and styling preserve form state, track the actual button colors and
   await radio(page, "Pill").click()
   await expect(call).toHaveCSS("border-radius", "999px")
   await button(page, "Reset style").click()
+  await button(page, "Confirm reset").click()
   await expect(site.locator(".panel").first()).toHaveCSS("border-radius", "10px")
   await expect(site.locator("#signup-email")).toHaveValue("draft@example.org")
   await expect(site.locator("h1")).toHaveText("Fresh <ideas> for all")
@@ -179,6 +180,7 @@ test("typing and styling preserve form state, track the actual button colors and
   await heading.clear()
   await expect(site.locator("h1")).toHaveText("Make room for better work.")
   await button(page, "Reset text").click()
+  await button(page, "Confirm reset").click()
   await expect(site.locator("footer p")).toHaveText("Canopy · Project planning")
   await button(page, "Done").click()
   await expect(button(page, "Customize website")).toBeFocused()
@@ -227,6 +229,7 @@ test("media, text and style choices follow template changes, fullscreen, reload 
   await button(site, "Customize website").click()
   await tab(site, "Media").click()
   await button(site, "Reset media").click()
+  await button(site, "Confirm reset").click()
   await expect(frame(site).locator(".logo, .hero-art")).toHaveCount(0)
   await expect(frame(site).locator("h1")).toHaveText("Start outside.")
   await site.close()
@@ -250,6 +253,11 @@ test("local uploads stay out of links and work in a downloaded site without a ne
   await expect(frame(page).getByRole("img", { name: alt })).toBeVisible()
   await page.getByLabel("Image fit").selectOption({ label: "Show full image" })
   await expect(frame(page).getByRole("img", { name: alt })).toHaveCSS("object-fit", "contain")
+  await button(page, "Reset media").click()
+  await expect(page.getByRole("dialog")).toContainText("uploaded artwork")
+  await button(page, "Cancel").click()
+  await expect(images).toHaveCount(2)
+  await expect(page.getByLabel("Image description")).toHaveValue(alt)
   const link = await copyLink(page)
   await expect(page.getByText("Preview link without uploaded images copied.")).toBeVisible()
   expect(readSharedDesign(link).design.media).toEqual({ logo: "orbit", image: "study" })
@@ -311,7 +319,10 @@ test("late decodes cannot override a different image, reset or a new session", a
       continue
     }
     if (action === "preset") await radio(page, "Reading room").click()
-    if (action === "reset") await button(page, "Reset media").click()
+    if (action === "reset") {
+      await button(page, "Reset media").click()
+      await button(page, "Confirm reset").click()
+    }
     if (action === "session") {
       await button(page, "Saved sessions").click()
       await button(page, "New session").click()

@@ -17,7 +17,7 @@ export function Library({ workspace, session, live }) {
   const { panel, current, library: credentials, connect, open, leave, setPanel } = workspace
   const copying = panel === "Copy"
   const publishing = panel === "Publish"
-  const [cloud, setCloud] = useState(Boolean(!copying && (publishing || panel === "Cloud" || current?.access.cloud && current?.record.role === "owner")))
+  const [cloud, setCloud] = useState(Boolean(cloudAvailable && !copying && (publishing || panel === "Cloud" || current?.access.cloud && current?.record.role === "owner")))
   const [library, setLibrary] = useState(emptyLibrary)
   const [folder, setFolder] = useState("*")
   const [query, setQuery] = useState("")
@@ -206,60 +206,61 @@ export function Library({ workspace, session, live }) {
     <div className="project-between">
       <div className="project-switch" role="group" aria-label="Project location">
         <button aria-pressed={!cloud} disabled={busy} onClick={() => !cloud || switchLibrary(false)}><Monitor size={15} /> This device</button>
-        <button aria-pressed={Boolean(cloud)} disabled={busy} onClick={() => cloud || switchLibrary(true)}><Cloud size={15} /> Cloud</button>
+        <button aria-pressed={cloud} disabled={busy || !cloudAvailable} aria-describedby={cloudAvailable ? undefined : "cloud-info"}
+          onClick={() => cloud || switchLibrary(true)}><Cloud size={15} /> Cloud</button>
       </div>
-      {(!cloud || cloudAvailable) && <div className="project-actions">
+      <div className="project-actions">
         {cloud && credentials && <Button variant="outline" size="compact" onClick={() => toggleManage(!manage)}>Sync devices</Button>}
         <Button size="compact" disabled={busy || loading} onClick={() => begin({
           kind: "create", name: "", folder: folderName ? folder : "", source: session ? "current" : "starter",
         })}><Plus /> New project</Button>
-      </div>}
-    </div>
-    {live && <p className="subtle">Your live preview will pause while another project is open.</p>}
-    {cloud && !cloudAvailable ? <p className="subtle">Cloud projects need the live build of the editor. This device still supports local projects, comments and version history.</p> : <>
-      {cloud && manage && <CloudSettings workspace={workspace} />}
-      {messages}
-      {error && <button className="project-text-action" onClick={() => { setError(""); reload(n => n + 1) }}>Retry</button>}
-      <div className="project-browser">
-        <div className="project-folders">
-          {filterButton("*", "All projects", Layers, library.projects.length)}
-          {filterButton("", "Unfiled", FolderOpen, library.projects.filter(p => !p.folder).length)}
-          {library.folders.map(item => <div className="project-folder-row" key={item.id}>
-            {filterButton(item.id, item.name, Folder, library.projects.filter(p => p.folder === item.id).length)}
-            <Button size="icon" variant="ghost" aria-label={"Manage folder " + item.name} title="Manage folder"
-              onClick={() => begin({ ...item, kind: "renameFolder" })}><Pencil /></Button>
-          </div>)}
-          <Button variant="ghost" size="compact" disabled={busy || loading} onClick={() => begin({ kind: "newFolder", name: "", id: randomId() })}>
-            <FolderPlus /> New folder
-          </Button>
-        </div>
-        <div className="project-results">
-          <div className="project-search">
-            <Search size={16} />
-            <Input type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)} />
-          </div>
-          {loading ? <p className="subtle" role="status">Opening library…</p> : projects.length ?
-            <ul aria-label="Project list">
-              {projects.map(item => <li key={item.id} className="project-item">
-                <button className="project-entry" disabled={busy} aria-label={"Open project " + item.name}
-                  onClick={() => item.id === selected ? setPanel("") : run(() => open({ ...access, projectId: item.id }))}>
-                  <Strip colors={item.colors} />
-                  <span>
-                    <strong>{item.name}{item.id === selected && <small>Open</small>}</strong>
-                    <span className="subtle">{TEMPLATES[item.template]} · <Stamp at={item.updated} /></span>
-                  </span>
-                </button>
-                <Button size="icon" title="Manage project" aria-label={"Manage project " + item.name} disabled={busy}
-                  variant="ghost" onClick={() => run(() => manageProject(item))}><Pencil /></Button>
-              </li>)}
-            </ul> : <div className="project-empty">
-              <FolderOpen aria-hidden="true" />
-              <h3>{query ? "No matching projects" : folder !== "*" ? "This folder is empty" : cloud ? "Start a cloud project" : "Save your first project"}</h3>
-              <p>{query ? "Try a different name." : cloud ? "Work together with project links and sync edits across devices."
-                : "Use New project to save the open design or start with the original palette."}</p>
-            </div>}
-        </div>
       </div>
-    </>}
+    </div>
+    {!cloudAvailable && <p className="subtle" id="cloud-info">Cloud projects need the live editor. You can save projects on this device and share preview links here.</p>}
+    {live && <p className="subtle">Your live preview will pause while another project is open.</p>}
+    {cloud && manage && <CloudSettings workspace={workspace} />}
+    {messages}
+    {error && <button className="project-text-action" onClick={() => { setError(""); reload(n => n + 1) }}>Retry</button>}
+    <div className="project-browser">
+      <div className="project-folders">
+        {filterButton("*", "All projects", Layers, library.projects.length)}
+        {filterButton("", "Unfiled", FolderOpen, library.projects.filter(p => !p.folder).length)}
+        {library.folders.map(item => <div className="project-folder-row" key={item.id}>
+          {filterButton(item.id, item.name, Folder, library.projects.filter(p => p.folder === item.id).length)}
+          <Button size="icon" variant="ghost" aria-label={"Manage folder " + item.name} title="Manage folder"
+            onClick={() => begin({ ...item, kind: "renameFolder" })}><Pencil /></Button>
+        </div>)}
+        <Button variant="ghost" size="compact" disabled={busy || loading} onClick={() => begin({ kind: "newFolder", name: "", id: randomId() })}>
+          <FolderPlus /> New folder
+        </Button>
+      </div>
+      <div className="project-results">
+        <div className="project-search">
+          <Search size={16} />
+          <Input type="search" aria-label="Search projects" placeholder="Search projects" value={query} onChange={e => setQuery(e.target.value)} />
+        </div>
+        {loading ? <p className="subtle" role="status">Opening library…</p> : projects.length ?
+          <ul aria-label="Project list">
+            {projects.map(item => <li key={item.id} className="project-item">
+              <button className="project-entry" disabled={busy}
+                onClick={() => item.id === selected ? setPanel("") : run(() => open({ ...access, projectId: item.id }))}>
+                <Strip colors={item.colors} decorative />
+                <span>
+                  <span className="sr-only">Open project </span>
+                  <strong>{item.name}{item.id === selected && <small>Open</small>}</strong>
+                  <span className="subtle">{TEMPLATES[item.template]} · <Stamp at={item.updated} /></span>
+                </span>
+              </button>
+              <Button size="icon" title="Manage project" aria-label={"Manage project " + item.name} disabled={busy}
+                variant="ghost" onClick={() => run(() => manageProject(item))}><Pencil /></Button>
+            </li>)}
+          </ul> : <div className="project-empty">
+            <FolderOpen aria-hidden="true" />
+            <h3>{query ? "No matching projects" : folder !== "*" ? "This folder is empty" : cloud ? "Start a cloud project" : "Save your first project"}</h3>
+            <p>{query ? "Try a different name." : cloud ? "Work together with project links and sync edits across devices."
+              : "Use New project to save the open design or start with the original palette."}</p>
+          </div>}
+      </div>
+    </div>
   </div>
 }

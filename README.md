@@ -21,13 +21,23 @@ npm run dev
 
 Open the URL printed by Vite. Palette generation uses [The Color API](https://www.thecolorapi.com/) over the network without an API key. Image extraction, saved palettes, link encoding, previews, and static exports run in the browser. The standard workspace requires no environment configuration. Use HTTPS or localhost for clipboard access.
 
+## Edit a palette and check a website
+
+Locks keep a color in place during generation and image import. You can still edit or remove it. **Undo deletion** restores the last removed color, its lock and its links until you change the palette or linked settings again. If the source has too few distinct colors, the previous palette stays available.
+
+Keyboard users can tab from **Copy palette link** to shortcuts for **Color tools** and **Website preview**. **Review fixes** opens the failing color checks first and shows the affected theme, ratio and available fixes.
+
+On narrow screens, **Customize website → Fit to screen** opens the current design at the available width. Closing the preview returns to the edited field. The selected viewport stays in effect for the overview and exports. Each tab explains which edits a reset will clear before asking for confirmation.
+
 ## Save, share and export
 
 **Projects** keeps named designs in folders, with autosave, version history and comments on designs or swatches. Open **Cloud** in the live build to sync a library across devices. **Share project** creates a revocable link for a viewer, commenter or editor. Keep your private library link for your own devices. See the [Phase 5 guide](docs/phase-5.md).
 
 **Sessions** saves up to 30 visits in this browser, including the generator, website settings and resized uploads. A shared link opens its own design. After an edit, reloading resumes the saved work if browser storage is available. **Recent palettes** keeps up to 12 palettes separately.
 
-**Copy preview link** includes the website text, colors and layout. **Open live preview** follows edits in a local window. **Share preview** can start a remote session when the live service is configured. While sharing, switching to a different saved session also updates the viewers. End the live session before opening private work.
+**Copy palette link** shares the palette and its settings. **Copy preview link** includes the website text, colors and layout. For a project on this device, **Share project → Copy preview link** creates a snapshot without project history or uploaded images.
+
+**Open live preview** follows edits in a local window. **Share preview** can start a remote session when the live service is configured. While sharing, switching to a different saved session also updates the viewers. End the live session before opening private work.
 
 **Live Preview** asks the host and guests for display names. **Live chat** opens automatically for the host and anyone with chat access. Under **People**, choose **Can chat**, **Read only** or **No chat** for any guest. Choose **Only approved guests** to keep new browsers out of chat until you grant access. Guests can rename themselves, leave the preview and return with the original link while the session is active. See the [Phase 6 guide](docs/phase-6.md).
 

@@ -8,7 +8,7 @@ export const SelectValue = Primitive.Value
 /** @param {import("react").ComponentPropsWithRef<typeof Primitive.Trigger>} props */
 export function SelectTrigger({ className, children, ...props }) {
   return (
-    <Primitive.Trigger className={cn("flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>span]:min-w-0 [&>span]:truncate", className)} {...props}>
+    <Primitive.Trigger className={cn("flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&>span]:min-w-0 [&>span]:truncate", className)} {...props}>
       {children}
       <Primitive.Icon asChild><ChevronDown className="size-4 shrink-0 text-muted-foreground" /></Primitive.Icon>
     </Primitive.Trigger>

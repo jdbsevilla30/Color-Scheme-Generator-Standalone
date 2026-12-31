@@ -23,29 +23,39 @@ export function normalizeHex(value) {
   return null
 }
 
-export function fillUnlocked(palette, colors) {
-  let next = 0
-  return palette.colors.map((color, index) => palette.locks[index] ? color : (colors[next++] ?? color))
+// Reserve all locks before taking the first candidate, including locks
+// further down the strip. The API can also repeat a color within one reply.
+export function availableColors(palette, colors) {
+  const choices = new Set(colors)
+  palette?.colors.forEach((color, index) => {
+    if (palette.locks[index]) choices.delete(color)
+  })
+  return [...choices]
 }
 
 export function resizePalette(palette, count, colors) {
+  const choices = availableColors(palette, colors)
   const positions = new Map()
   const resized = []
   const locks = []
   let unlocked = count - (palette?.locks.filter(Boolean).length ?? 0)
+  if (unlocked < 0) throw new Error("Unlock colors or increase the palette size to keep all locked colors.")
+  if (choices.length < unlocked) {
+    throw new Error(`${choices.length} of ${unlocked} distinct colors available after locks. Try fewer colors or another harmony.`)
+  }
   let next = 0
 
   palette?.colors.forEach((color, index) => {
     const locked = palette.locks[index]
     if (!locked && unlocked === 0) return
     positions.set(index, resized.length)
-    resized.push(locked ? color : colors[next++])
+    resized.push(locked ? color : choices[next++])
     locks.push(locked)
     if (!locked) unlocked--
   })
 
   while (resized.length < count) {
-    resized.push(colors[next++])
+    resized.push(choices[next++])
     locks.push(false)
   }
 
@@ -86,5 +96,5 @@ export async function fetchPalette(seed, harmony, signal, count = PALETTE_SIZE) 
   if (colors.length < count || colors.some((color) => !color) || data.mode !== harmony) {
     throw new Error("The Color API returned an invalid palette. Try again.")
   }
-  return colors.slice(0, count)
+  return colors
 }

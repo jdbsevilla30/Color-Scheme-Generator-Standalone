@@ -16,7 +16,7 @@ export function PaletteActions({ colors, copy, onShare, children }) {
           <DropdownMenuItem onSelect={() => copy(formatPalette(colors, "css"), "CSS custom properties")}>CSS custom properties</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Button type="button" variant="outline" onClick={onShare}><Link2 /> Copy share link</Button>
+      <Button type="button" variant="outline" onClick={onShare}><Link2 /> Copy palette link</Button>
     </div>
   )
 }

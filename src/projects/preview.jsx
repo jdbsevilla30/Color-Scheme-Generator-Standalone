@@ -12,10 +12,10 @@ export function Stamp({ at }) {
   return <time dateTime={new Date(at).toISOString()}>{dates.format(at)}</time>
 }
 
-export function Strip({ colors }) {
-  return <div className="history-strip project-strip" role="img" aria-label={colors.join(", ")}>
+export function Strip({ colors, decorative = false }) {
+  return <span className="history-strip project-strip" role="img" aria-hidden={decorative} aria-label={colors.join(", ")}>
     {colors.map((color, i) => <i key={i} style={{ backgroundColor: color }} />)}
-  </div>
+  </span>
 }
 
 export function ProjectPreview({ snapshot }) {

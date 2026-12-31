@@ -6,6 +6,38 @@
   box-shadow: 0 8px 35px rgb(0 0 0 / 16%), 0 1px 5px rgb(0 0 0 / 10%);
 }
 .chat-launch { height: 44px; padding-inline: 16px; border-radius: 24px; }
+#root > .chat-launch { max-width: calc(100% - 36px); height: auto; min-height: 44px; }
+/* Keep the editor's sticky actions and the collapsed chat reachable together. */
+@media (max-width: 939px) {
+  #root:has(.website-editor[data-customizing="true"]) > .chat-launch {
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: var(--radius-md);
+    background: var(--popover);
+    border-color: var(--input);
+    color: var(--primary);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  }
+  #root:has(.website-editor[data-customizing="true"]) > .chat-launch:hover { background: var(--muted); }
+  #root:has(.website-editor[data-customizing="true"]) > .chat-launch > svg { width: 18px; height: 18px; }
+  #root:has(.website-editor[data-customizing="true"]) > .chat-launch .chat-launch-label { display: none; }
+  #root:has(.website-editor[data-customizing="true"]) > .chat-launch :is(.chat-unread, .chat-dot) {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+  }
+  #root:has(> .chat-launch) .customizer-actions {
+    padding-inline-end: calc(40px + env(safe-area-inset-right));
+    padding-block-end: max(8px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 23rem) {
+  #root:has(> .chat-launch) .customizer-actions button { padding-inline: 4px; }
+}
 .chat-unread { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 5px; font-size: .75rem; border-radius: 12px; background: #6742c7; color: white; }
 .chat-dot { width: 8px; height: 8px; background: var(--ring); border-radius: 50%; }
 .chat-launch .chat-dot { background: #b198fe; box-shadow: 0 0 0 1px #6742c7; }

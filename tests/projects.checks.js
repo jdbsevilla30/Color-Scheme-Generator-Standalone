@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test"
 import { projectSnapshot, randomId, ROLES } from "../src/projects/model.js"
+import { TEMPLATES } from "../src/design/contract.js"
 import { makeLibrary, invitation, projectLink } from "../src/projects/links.js"
 
 function sample() {
@@ -112,7 +113,8 @@ async function startCloud(page, name) {
 }
 
 async function invite(page, role) {
-  await button(page, "Create " + role + " link").click()
+  await button(page, "Create link for " + role).click()
+  await expect(button(page, "Show link for " + role)).toBeVisible()
   const link = await label(page, ROLES[role] + " link").inputValue()
   expect(new URL(link).hash).toMatch(/^#project=/)
   expect(new URL(link).search).toBe("")
@@ -150,7 +152,7 @@ test("owner sync across devices restores a folder and authorizes an independent 
   await button(device, "Connect library").click()
   expect(device.url()).not.toContain(new URL(libraryLink).hash)
   await device.getByRole("button", { name: /^Summit/ }).click()
-  await button(device, "Open project Aster").click()
+  await button(device, /^Open project Aster/).click()
   await expect(device.locator(".project-bar")).toContainText("Owner")
   await button(page, "Close projects").click()
   await template(device).selectOption("travel")
@@ -160,11 +162,17 @@ test("owner sync across devices restores a folder and authorizes an independent 
   await expect(button(editor, "Share project")).toHaveCount(0)
   await expect(editor.locator(".project-bar")).toContainText("Editor")
   await expect(editor).toHaveURL(/\/#project$/)
+  await button(editor, "Copy palette link").focus()
+  await editor.keyboard.press("Tab")
+  await editor.keyboard.press("Enter")
+  await expect(editor.locator("#tools-title")).toBeFocused()
+  await expect(editor).toHaveURL(/\/#project$/)
   await editor.reload()
   await expect(template(editor)).toHaveValue("travel")
-  await button(editor, "Edit display name").click()
+  await button(editor, "Guest, edit display name").click()
   await label(editor, "Display name for edits and comments").fill("Alex")
   await button(editor, "Save name").click()
+  await expect(button(editor, "Alex, edit display name")).toBeFocused()
   await button(editor, "Customize website").click()
   await label(editor, "Main heading").fill("Move with the light")
   await expect(page.frameLocator("#website-viewport iframe").getByRole("heading", { name: "Move with the light" })).toBeVisible()
@@ -173,7 +181,7 @@ test("owner sync across devices restores a folder and authorizes an independent 
   await expect(editor.getByText(/Cloud projects use preset artwork/)).toBeVisible()
   await button(page, "History").click()
   await expect(dialog(page)).toContainText("Alex (Editor)")
-  await button(page, "Preview version 1").click()
+  await button(page, /^Preview version 1 /).click()
   await button(page, "Restore version 1").click()
   await expect(template(editor)).toHaveValue("saas")
   await expect(editor.locator(".project-bar")).toContainText("Version 4")
@@ -243,12 +251,22 @@ test("offline edits rebase independent changes and require an explicit choice fo
   const editor = await editorPage(browser, page)
   async function overlap(local, remote) {
     await editor.context().setOffline(true)
+    await template(editor).evaluate(field => field.scrollIntoView({ block: "center" }))
     await template(editor).selectOption(local)
     await expect(status(editor)).toContainText("Changes pending")
+    await expect(status(editor).getByRole("status")).toBeInViewport({ ratio: 1 })
+    await expect(button(editor, "Sync options")).toBeInViewport({ ratio: 1 })
+    await button(editor, "Sync options").click()
+    await expect(button(editor, "Retry sync")).toBeInViewport()
+    await expect(button(editor, "Save a copy")).toBeInViewport()
+    await button(editor, "Retry sync").click()
     await template(page).selectOption(remote)
     await expect(status(page)).toContainText("Saved to cloud")
     await editor.context().setOffline(false)
     await expect(editor.getByText("Two people changed the same setting.")).toBeVisible({ timeout: 10000 })
+    const difference = editor.getByRole("row").filter({ hasText: "Template" })
+    await expect(difference).toContainText(["Template", TEMPLATES[local], TEMPLATES[remote]].join(""))
+    await expect(editor.locator(".project-warning")).toContainText("replaces the entire latest design")
     await expect(template(editor)).toHaveValue(local)
     await expect(template(page)).toHaveValue(remote)
   }
@@ -314,7 +332,7 @@ test("a cloud copy keeps the original artwork and its description off the networ
   await expect(label(page, "Choose hero image")).toHaveCount(0)
   await button(page, "Projects").click()
   await button(page, "This device").click()
-  await button(page, "Open project Local artwork").click()
+  await button(page, /^Open project Local artwork/).click()
   await expect(status(page)).toContainText("Saved locally")
   await button(page, "Customize website").click()
   await page.getByRole("tab", { name: "Media", exact: true }).click()
@@ -326,6 +344,7 @@ test("a cloud copy keeps the original artwork and its description off the networ
 test("cloud folders can come first and disconnecting closes other owner tabs without deleting the library", async ({ page, context }) => {
   await page.goto("/")
   await button(page, "Projects").click()
+  await expect(button(page, "Cloud")).toBeEnabled()
   await button(page, "Cloud").click()
   await button(page, "New folder").click()
   await label(page, "Folder name").fill("New cloud folder")
@@ -352,7 +371,7 @@ test("cloud folders can come first and disconnecting closes other owner tabs wit
   await expect(button(page, "Saved sessions")).toBeVisible()
   await page.goto(link)
   await button(page, "Connect library").click()
-  await button(page, "Open project One").click()
+  await button(page, /^Open project One/).click()
   await expect(status(page)).toContainText("Saved to cloud")
   await other.close()
 })

@@ -10,7 +10,7 @@
   overflow: hidden;
   font-size: .875rem;
 }
-.system-heading { padding: 20px 56px 12px var(--inset); }
+.system-heading { padding: 20px 3.5rem 12px var(--inset); }
 .system-heading h2 { font-size: 1.3rem; }
 .system-heading p { color: var(--muted-foreground); overflow-wrap: anywhere; margin-top: 2px; }
 .system-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -75,7 +75,7 @@
 .system-feedback { padding-inline: var(--inset); color: var(--success); font-size: .8125rem; }
 .system-feedback:not(:empty) { padding-bottom: 10px; }
 .system-feedback[data-error="true"] { color: var(--destructive); }
-.system-feedback textarea { display: block; width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+.system-feedback textarea { display: block; width: 100%; background: var(--background); color: var(--foreground); border: 1px solid var(--input); border-radius: 6px; padding: 6px; }
 .system-footer { border-top: 1px solid var(--border); padding: 14px var(--inset); }
 .system-footer p { width: 100%; margin: 0; }
 .system-brand { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
@@ -129,8 +129,16 @@
   .system-type { grid-template-columns: minmax(0, 1fr); }
   .system-tabs { font-size: .75rem; }
 }
-@media (max-height: 540px) {
-  .system-dialog { overflow: auto; }
-  .system-body, .system-scroll { overflow: visible; min-height: auto; flex: none; }
+@media (max-width: 19rem) {
+  .system-tabs, .system-theme { flex-wrap: wrap; }
+  .system-tabs button { flex: 1 1 45%; }
+  .system-colors, .system-type, .system-footer .system-actions { grid-template-columns: minmax(0, 1fr); }
+  .system-dialog [data-slot="button"] { max-width: 100%; min-height: 2.25rem; height: auto; }
+}
+@media (max-height: 540px), (max-width: 19rem) {
+  .system-heading { flex: none; padding-block: 12px; }
+  .system-heading p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .system-body { display: block; overflow: auto; overscroll-behavior: contain; }
+  .system-scroll { overflow: visible; min-height: auto; }
   .system-brand > div:first-child { position: static; }
 }

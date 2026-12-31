@@ -63,8 +63,10 @@ export function Swatch({ color, index, locked, canDelete, onCopy, onLock, onEdit
             }
           }}><Pencil /></Button>
         </Tooltip>
-        <Tooltip label={lockLabel}>
-          <Button type="button" className="swatch-action" variant="ghost" size="icon" aria-label={lockLabel} aria-pressed={locked} onClick={() => onLock(index)}>
+        <Tooltip label={locked ? "Unlock for generation and import" : "Keep during generation and import"}>
+          <Button type="button" className="swatch-action" variant="ghost" size="icon" aria-label={lockLabel}
+            aria-description="A lock keeps this color during generation and image import. You can still edit or delete it."
+            aria-pressed={locked} onClick={() => onLock(index)}>
             {locked ? <Lock /> : <LockOpen />}
           </Button>
         </Tooltip>

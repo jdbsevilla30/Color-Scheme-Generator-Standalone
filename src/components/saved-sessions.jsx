@@ -60,7 +60,7 @@ export function SavedSessions({ session, saved, onSave, onOpen, live }) {
       <DialogContent closeLabel="Close saved sessions">
         <DialogTitle asChild><h2 className="pr-10">Saved sessions</h2></DialogTitle>
         <DialogDescription className="subtle">
-          This browser automatically saves your last {SESSION_LIMIT} sessions.
+          Restore your whole workspace, including website edits, images and color tools. This browser automatically saves your last {SESSION_LIMIT} sessions.
         </DialogDescription>
         {live && <p className="subtle" role="status">Live sharing is on. Starting or restoring a session will show that design to your viewers. End live sharing first to work privately.</p>}
         <div className="session-current">

@@ -5,6 +5,7 @@ import { VIEWPORTS } from "@/design/contract"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { useCopyFallback } from "@/components/use-copy-fallback"
 import { SiteViewport } from "@/components/site-viewport"
 import { ARTIFACTS, applyChanges, permits, TERMINAL } from "./protocol"
 import { api, connect, forgetParticipant, liveRequest, messages, participantKey, saveViewer } from "./client"
@@ -23,6 +24,7 @@ export function Viewer({ link }) {
   const [challenge, setChallenge] = useState(null)
   const [feedback, setFeedback] = useState("")
   const [manual, setManual] = useState("")
+  const copyField = useCopyFallback(manual)
   const connection = useRef(null)
   const chat = useLiveChat(connection)
   const chatInfo = chat.model.info
@@ -167,7 +169,7 @@ export function Viewer({ link }) {
         } catch {
           if (stillAllowed()) {
             setManual(value)
-            setFeedback("Clipboard unavailable. Select and copy the exported text below.")
+            setFeedback("Clipboard unavailable. Copy the selected export below.")
           }
         }
       } else {
@@ -225,10 +227,11 @@ export function Viewer({ link }) {
                     {permits(policy, format, true) && <Button type="button" variant="outline" disabled={working} onClick={() => getArtifact(format, true)}>Copy {label}</Button>}
                   </div>)}
                 </div>
-                {feedback && <p role="status">{feedback}</p>}
+                {feedback && <p id="live-export-status" role="status">{feedback}</p>}
                 {manual && <div className="field">
                   <label htmlFor="live-export-copy">Export text</label>
-                  <textarea id="live-export-copy" readOnly rows={6} value={manual} onFocus={(event) => event.target.select()} />
+                  <textarea ref={copyField} id="live-export-copy" aria-describedby="live-export-status"
+                    readOnly rows={6} value={manual} onFocus={(event) => event.target.select()} />
                 </div>}
               </section>
             </DialogContent>

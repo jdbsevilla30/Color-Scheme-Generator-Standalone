@@ -16,6 +16,7 @@ import { VISION_MODES } from "@/lib/vision"
 import { DesignToolbar, TypographySettings } from "@/components/design-settings"
 import { FullscreenPreview, PreviewFrame } from "@/components/preview-frame"
 import { WebsiteCustomizer } from "@/components/website-customizer"
+import { LiveStatus } from "@/live/status"
 import { COLOR_MODES, TEMPLATES, VIEWPORTS, designMode, resolveTokens } from "@/design/contract"
 import { resolvePageSettings } from "@/design/customization"
 import { elementColorCss } from "@/design/element-colors"
@@ -27,7 +28,7 @@ const DesignSystem = lazy(() => import("./design-system").catch(() => ({
   default: () => <p role="alert" className="p-5">The design system couldn’t load. Check your connection and reload the editor to try again.</p>,
 })))
 
-export function InterfacePreview({ design, outputDesign, owner, report, onPlacement, liveGradientRef, previewControls, onPreviewChange, onOpenTool, onAssignment, onRoleChange, onAddRoleColor, onSettings, onShare, onExport, onDownload, feedback }) {
+export function InterfacePreview({ design, outputDesign, owner, report, reviewContrast, onPlacement, liveGradientRef, previewControls, onPreviewChange, onOpenTool, onAssignment, onRoleChange, onAddRoleColor, onSettings, onShare, onExport, onDownload, feedback }) {
   const { colorMode, vision } = previewControls
   const [fullscreen, setFullscreen] = useState(false)
   const [systemTab, setSystemTab] = useState(() => window.location.hash === "#design-system" ? "tokens" : null)
@@ -48,7 +49,7 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
     [template, logo, image, logoUpload, imageUpload])
   const settings = useMemo(() => resolvePageSettings(TEMPLATE_MODELS[template], design), [design])
   const colorCss = useMemo(() => elementColorCss(design, vision, previewHover), [design, vision, previewHover])
-  const fullscreenButton = useRef(null)
+  const fullscreenReturn = useRef(null)
   const { width, height } = VIEWPORTS[design.viewport]
   const title = TEMPLATES[design.template] + " preview"
   const tokens = resolveTokens(design.palette, mode, design.themes?.[mode])
@@ -70,11 +71,31 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
     onSettings({ themes })
   }
 
+  function openFullscreen(target, scrollY = window.scrollY) {
+    fullscreenReturn.current = { target, scrollY }
+    setFullscreen(true)
+  }
+
+  function closeFullscreen() {
+    setFullscreen(false)
+    const { target, scrollY } = fullscreenReturn.current
+    fullscreenReturn.current = null
+    const focus = target?.isConnected && !target.disabled ? target : customizeButton.current
+    focus?.focus({ preventScroll: true })
+    window.scrollTo({ top: scrollY, behavior: "instant" })
+    if (focus?.closest(".website-customizer [role=tabpanel]")) {
+      focus.scrollIntoView({ block: "nearest", behavior: "instant" })
+    }
+  }
+
   return (
     <section className="preview-section" aria-labelledby="preview-title">
       <div className="section-header">
         <div>
-          <h2 id="preview-title" tabIndex={-1}>Website preview</h2>
+          <div className="preview-heading">
+            <h2 id="preview-title" tabIndex={-1}>Website preview</h2>
+            {owner.session?.active && <LiveStatus status={owner.status} />}
+          </div>
           {gradient && <p className="subtle" role="status">
             {gradient.target === "buttons" && design.template === "dashboard"
               ? "This dashboard has no buttons. Your button gradient is saved for other templates."
@@ -105,7 +126,7 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
               </Suspense>
             </DialogContent>
           </Dialog>
-          <Button ref={fullscreenButton} type="button" variant="outline" aria-haspopup="dialog" onClick={() => setFullscreen(true)}><Expand /> Fullscreen</Button>
+          <Button type="button" variant="outline" aria-haspopup="dialog" onClick={event => openFullscreen(event.currentTarget)}><Expand /> Fullscreen</Button>
         </div>
       </div>
 
@@ -114,7 +135,7 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
         setSystemTab(tab)
       }} onSiteModeChange={frameProps.onSiteModeChange}
         onAssignment={mode => onAssignment(mode === "auto" ? assignColors(palette) : { ...palette, assignment: mode })} />
-      <WebsiteContrast {...{ design, report, siteMode, onSettings, onAssignment }} />
+      <WebsiteContrast {...{ design, report, siteMode, onSettings, onAssignment, reviewContrast }} />
       {feedback}
       {vision !== "none" && (
         <div className="simulation-notice">
@@ -126,17 +147,15 @@ export function InterfacePreview({ design, outputDesign, owner, report, onPlacem
       )}
       <div className="website-editor" data-customizing={customizing}>
         <WebsiteCustomizer open={customizing} design={design} onSettings={onSettings} mode={siteMode}
-          onPlacement={onPlacement} onEditGradient={() => onOpenTool("gradients")} onPreviewHover={setPreviewHover}
+          onFit={openFullscreen} onPlacement={onPlacement} onEditGradient={() => onOpenTool("gradients")} onPreviewHover={setPreviewHover}
           onClose={() => {
             setCustomizing(false)
             customizeButton.current.focus()
           }} />
+        {customizing && <p className="subtle preview-overview">{design.viewport === "1080p" ? "Full HD" : design.viewport} overview · {width} px</p>}
         <PreviewFrame {...frameProps} height={height} liveGradientRef={liveGradientRef} liveFrame={owner.chat.frame} />
       </div>
-      {fullscreen && <FullscreenPreview frameProps={frameProps} onClose={() => {
-        setFullscreen(false)
-        fullscreenButton.current?.focus({ preventScroll: true })
-      }} />}
+      {fullscreen && <FullscreenPreview frameProps={frameProps} onClose={closeFullscreen} />}
       <div className="preview-grid">
         <TypographySettings design={design} onSettings={onSettings} />
         <div className="preview-settings">
