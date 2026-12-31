@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased · Phase 6
+## 2026-12-31 · Phase 6
 
-### Live Preview chat
+### Shared Live Preview and chat
 
 - Shared previews now fill the viewer’s window on desktop and mobile. Hide the toolbar for an edge-to-edge view or use **Match editor** to inspect the owner’s selected device size. Chat and available exports stay in the toolbar.
 - Chat in a shared preview, choose a display name and see who is online. Typing indicators, unread counts and emoji reactions help you follow the conversation.
@@ -10,7 +10,7 @@
 - Open **Live chat → People** to give one guest **Can chat**, **Read only** or **No chat**. All three keep the live design connected. Remove a guest separately to disconnect their preview.
 - Choose **Only approved guests** to review new browsers before they can read messages, or turn chat off for the whole session. The service clears chat when the session ends, expires or is revoked.
 
-See the [Live Preview chat guide](docs/phase-6.md) for guest identity, access and retention.
+See the [Live Preview chat guide](docs/phase-6.md) for guest identity, access and retention. [Compare Phase 5 and Phase 6](https://github.com/jdbsevilla30/Color-Scheme-Generator-Standalone/compare/5f18b2d...cce7310).
 
 ## 2026-12-31 · Phase 5
 
