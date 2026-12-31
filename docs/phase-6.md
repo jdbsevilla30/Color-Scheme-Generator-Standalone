@@ -11,6 +11,14 @@ Use **Share preview** for a temporary conversation about a design. Use [project 
 
 Press Enter to send a message or Shift+Enter for a new line. The smile button adds, changes or removes your reaction. Open **Pin to preview** to click a heading, button, card or another element. You can also choose an element from the list using the keyboard. Select a pin in chat to highlight that element. If the owner switches templates, the pin points back to the original template and stays unavailable until it returns.
 
+## View the shared website
+
+The website fills the space below the toolbar and adapts to your window as you resize or rotate the device. Select **Hide preview toolbar** to use the whole screen. The arrow at the top center brings the toolbar back.
+
+<img src="phase-6-viewport.png" alt="Shared Field Day Forum preview filling the window below a toolbar with chat, device size, theme and expand controls." />
+
+Choose **Match editor** to follow the owner’s current desktop, tablet, mobile or 1080p preset. Choose **Fit window** to return to your own screen size. When the owner allows downloads or copying, open **Exports** in the toolbar.
+
 ## Change access for one guest
 
 Open **Live chat → People** or **Share preview → Manage participants**. Choose the access level next to the guest. The change applies immediately across that browser’s connected tabs.

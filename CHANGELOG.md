@@ -4,6 +4,7 @@
 
 ### Live Preview chat
 
+- Shared previews now fill the viewer’s window on desktop and mobile. Hide the toolbar for an edge-to-edge view or use **Match editor** to inspect the owner’s selected device size. Chat and available exports stay in the toolbar.
 - Chat in a shared preview, choose a display name and see who is online. Typing indicators, unread counts and emoji reactions help you follow the conversation.
 - Pin a comment to an element on the page. Select the pin in chat to find the same element in your preview.
 - Open **Live chat → People** to give one guest **Can chat**, **Read only** or **No chat**. All three keep the live design connected. Remove a guest separately to disconnect their preview.

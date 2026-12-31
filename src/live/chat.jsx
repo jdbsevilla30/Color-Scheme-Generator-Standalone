@@ -126,7 +126,7 @@ function Discussion({ chat, template }) {
     aria-label={mode === "off" ? "Manage participants" : "Live chat"} aria-expanded={false}
     onClick={() => chat.show(mode === "off" ? "people" : "chat")}>
     {mode === "off" ? <Users /> : <MessageCircle />}
-    {mode === "off" ? "People" : "Live chat"}
+    <span className="chat-launch-label">{mode === "off" ? "People" : "Live chat"}</span>
     {unreadBadge || (waiting && <span className="chat-dot" aria-label="Guest awaiting approval" />)}
   </Button>
 
