@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { designShareUrl } from "@/design/sharing"
 import { FLAGS, HOUR, liveUrl } from "./protocol"
-import { CHAT_MODES } from "./chat-protocol"
+import { CHAT_MODES, displayName, participantLabel } from "./chat-protocol"
+import { DisplayNameField } from "./display-name"
 import { LiveStatus } from "./status"
 
 export function ShareDialog({ design, owner }) {
@@ -15,6 +16,7 @@ export function ShareDialog({ design, owner }) {
   const [feedback, setFeedback] = useState("")
   const [manual, setManual] = useState(null)
   const [draft, setDraft] = useState({})
+  const [hostName, setHostName] = useState("")
   const [chatMode, setChatMode] = useState("open")
   const [password, setPassword] = useState("")
   const [passwordAction, setPasswordAction] = useState("")
@@ -45,7 +47,7 @@ export function ShareDialog({ design, owner }) {
 
   function values() {
     return {
-      ...(!active && { chatMode }),
+      ...(!active && { chatMode, hostName: displayName(hostName) }),
       ...draft,
       ...(duration && { durationMs: Number(duration) * HOUR }),
       ...(passwordAction === "set" && { password }),
@@ -55,6 +57,7 @@ export function ShareDialog({ design, owner }) {
 
   function reset() {
     setDraft({})
+    setHostName("")
     setChatMode("open")
     setDuration("")
     setPassword("")
@@ -65,7 +68,7 @@ export function ShareDialog({ design, owner }) {
     event.preventDefault()
     setFeedback("")
     if (!active) {
-      if (await owner.start(values())) reset()
+      if (displayName(hostName) && await owner.start(values())) reset()
       return
     }
     if (await owner.manage("settings", values())) {
@@ -93,6 +96,7 @@ export function ShareDialog({ design, owner }) {
           <label className="live-check"><input type="checkbox" checked={owner.enabled} disabled={!owner.available || active || owner.working} onChange={(event) => owner.setEnabled(event.target.checked)} /> Enable Live Preview</label>
           {!owner.available && <p className="subtle">Live sharing requires a configured live service.</p>}
           {owner.enabled && owner.available && <form onSubmit={submit} className="live-dialog">
+            {!active && <DisplayNameField id="live-host-name" value={hostName} onChange={setHostName} />}
             {!active && <div className="field">
               <label htmlFor="live-chat-mode">Session chat</label>
               <NativeSelect id="live-chat-mode" value={chatMode} disabled={owner.working}
@@ -100,11 +104,12 @@ export function ShareDialog({ design, owner }) {
                 {Object.entries(CHAT_MODES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </NativeSelect>
               <p className="subtle">{chatMode === "approval"
-                ? "Guests can watch immediately. Give each guest chat access in People."
+                ? "Guests can watch after entering their name. Give each guest chat access in People."
                 : chatMode === "off" ? "Share the design without chat. You can turn chat on later."
                 : "Anyone with access can read recent messages and join the conversation."}</p>
             </div>}
             {active && owner.chat.model.info && <div className="live-dialog">
+              <p>Sharing as <bdi>{participantLabel(owner.chat.model.info.self)}</bdi></p>
               <p className="subtle">Session chat · {CHAT_MODES[owner.chat.model.info.mode]}</p>
               <Button type="button" size="compact" variant="outline" onClick={() => {
                 reset()
@@ -146,7 +151,7 @@ export function ShareDialog({ design, owner }) {
               </fieldset>
             </details>
             <div className="palette-actions">
-              {!active && <Button type="submit" disabled={!design.palette || owner.working}>{owner.working ? "Starting…" : "Start session"}</Button>}
+              {!active && <Button type="submit" disabled={!design.palette || !displayName(hostName) || owner.working}>{owner.working ? "Starting…" : "Start session"}</Button>}
               {active && <Button type="submit" variant="outline" disabled={!canUpdate || owner.working}>Apply live settings</Button>}
               {active && <Button type="button" variant="outline" onClick={() => copyLink(href, "Live preview link", true)}>Copy live preview link</Button>}
             </div>

@@ -1,8 +1,9 @@
 import { DurableObject } from "cloudflare:workers"
 import { sharedDesign } from "../src/design/contract.js"
+import { displayName } from "../src/live/chat-protocol.js"
 import { changesBetween, mergeDesign, projection, permits, secret, TOKEN, VERSION, MAX_BYTES, HOUR, MAX_LIFETIME, FLAGS, CLOSE, PING, PONG } from "../src/live/protocol.js"
 import { capabilityDigest, matchesCapability, participantId, verifyGrant, issueGrant, matchesPassword, passwordVerifier } from "./credentials.js"
-import { accessFor, applyChatEvent, canRead, chatInfo, createChat, guest, registerGuest } from "./chat.js"
+import { accessFor, applyChatEvent, canRead, chatInfo, createChat, guest, guestName, registerGuest } from "./chat.js"
 import { headers, metric, readBody, reply } from "./http.js"
 import { artifact } from "./artifacts.js"
 
@@ -154,12 +155,14 @@ export class LiveRoom extends DurableObject {
       return room.reason ? terminal(room.reason) : reply(this.policyPayload(room))
     }
     if (typeof owner !== "string" || typeof viewer !== "string" || !TOKEN.test(owner) || !TOKEN.test(viewer) || owner === viewer) return failure("invalid")
+    const hostName = displayName(body.settings?.hostName)
+    if (!hostName) return failure("name_required")
     let design, proposed, chat
     const createdAt = Date.now()
     try {
       design = sharedDesign(state)
       proposed = settings(body.settings, null, createdAt, createdAt)
-      chat = createChat(body.settings.chatMode)
+      chat = createChat(body.settings.chatMode, hostName)
     } catch {
       return failure("invalid")
     }
@@ -177,22 +180,34 @@ export class LiveRoom extends DurableObject {
   async join(room, body) {
     if (!(await matchesCapability(body.viewer, room.viewer))) return failure("unavailable", 404)
     if (room.reason) return terminal(room.reason)
+    if (typeof body.participantKey !== "string" || !TOKEN.test(body.participantKey)) return failure("invalid")
+    const participant = await participantId(room, body.participantKey)
+    const profile = guest(room.chat, participant)
+    const nameRequired = !profile?.name
     if (room.password) {
-      if (!body.password) return failure("auth_required", 401)
+      if (!body.password) return failure("auth_required", 401, { nameRequired })
       const now = Date.now()
       const window = room.passwordAttempts?.until > now ? room.passwordAttempts : { until: now + 60000, count: 0 }
       if (window.count >= 12) return failure("throttled", 429, { retryAfterMs: window.until - now })
       room.passwordAttempts = { ...window, count: window.count + 1 }
       await this.ctx.storage.put("room", room)
-      if (!(await matchesPassword(body.password, room.password))) return failure("auth_required", 401)
+      if (!(await matchesPassword(body.password, room.password))) return failure("auth_required", 401, { nameRequired, incorrect: true })
     }
     if (Date.now() >= room.expiresAt) return terminal((await this.terminate(room, "expired")).reason)
-    // Clients predating chat can still join the preview with their old grant
-    // format. Such a grant never authorizes chat.
-    if (body.participantKey === undefined) return reply({ grant: await issueGrant(room) })
-    if (typeof body.participantKey !== "string" || !TOKEN.test(body.participantKey)) return failure("invalid")
-    const participant = await participantId(room, body.participantKey)
-    if (guest(room.chat, participant)?.access === "removed") return terminal("removed")
+    if (profile?.access === "removed") return terminal("removed")
+    // A returning browser keeps its identity. Only a chat_name event can
+    // change it, so a retry or a second tab cannot silently rename a guest.
+    if (nameRequired) {
+      room.chat ??= createChat()
+      const { name, error } = guestName(room.chat, participant, body.name)
+      if (error) return failure("name_required", 400, {
+        passwordRequired: Boolean(room.password), nameError: body.name === undefined ? undefined : error,
+      })
+      const person = registerGuest(room.chat, participant, this.online())
+      if (!person) return failure("capacity", 429)
+      person.name = name
+      await this.ctx.storage.put("room", room)
+    }
     return reply({ grant: await issueGrant(room, participant) })
   }
 
@@ -236,7 +251,7 @@ export class LiveRoom extends DurableObject {
       const capability = request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1]
       if (action === "artifact") {
         const grant = !room.reason && await verifyGrant(capability, room)
-        if (!grant) return failure("auth_required", 401)
+        if (!grant || !guest(room.chat, grant.participant)?.name) return failure("auth_required", 401)
         if (guest(room.chat, grant.participant)?.access === "removed") return terminal("removed")
         if (Date.now() >= room.expiresAt) return terminal((await this.terminate(room, "expired")).reason)
         if (typeof body.format !== "string" || typeof body.copy !== "boolean" || !permits(room.policy, body.format, body.copy)) return failure("forbidden", 403)
@@ -284,6 +299,7 @@ export class LiveRoom extends DurableObject {
     const grant = !owner && await verifyGrant(event.capability, room)
     if (!owner && !grant) return this.close(socket, CLOSE.auth_required, "")
     const participant = owner ? (event.chat === true ? "owner" : undefined) : grant.participant
+    if (!owner && !guest(room.chat, participant)?.name) return this.close(socket, 1008, "Join with a display name")
     if (guest(room.chat, participant)?.access === "removed") return this.close(socket, CLOSE.removed, "")
     if (Date.now() >= room.expiresAt) {
       await this.terminate(room, "expired")
@@ -294,12 +310,8 @@ export class LiveRoom extends DurableObject {
       return this.close(socket, 1013, "Room full")
     }
     if (owner) for (const previous of this.members("owner")) this.close(previous, CLOSE.replaced, "")
-    if (participant && (!room.chat || (!owner && !guest(room.chat, participant)))) {
-      room.chat ??= createChat()
-      if (!owner && !registerGuest(room.chat, participant, this.online())) {
-        this.send(socket, "error", { code: "capacity" })
-        return this.close(socket, 1013, "Room full")
-      }
+    if (participant && !room.chat) {
+      room.chat = createChat()
       await this.ctx.storage.put("room", room)
     }
     const next = { ...member, role: owner ? "owner" : "viewer", participant, generation: room.generation, rateAt: Date.now(), count: 0 }
@@ -314,19 +326,19 @@ export class LiveRoom extends DurableObject {
     return new Set(this.members().map(socket => socket.deserializeAttachment().participant).filter(Boolean))
   }
 
-  syncChat(room, { joining, permissions = false, resumed = false } = {}) {
+  syncChat(room, { joining, permissions = false, resumed = false, renamed } = {}) {
     if (!room.chat) return
     const online = this.online()
     for (const socket of joining ? [joining] : this.members()) {
       const { participant } = socket.deserializeAttachment()
       if (!participant) continue
       const info = chatInfo(room.chat, participant, online)
-      if (!joining && !permissions && !info.people) continue
+      if (!joining && !permissions && !info.people && renamed !== participant) continue
       this.send(socket, "chat_info", info)
       // Changing one guest's permissions should never replay the transcript
       // to the entire room. Newly approved guests start with an empty log.
       if ((joining || resumed) && info.access !== "none") {
-        const messages = room.chat.messages.filter(message => canRead(room.chat, participant, message.id))
+        const messages = room.chat.messages.filter(message => canRead(room.chat, participant, message))
         this.send(socket, "chat_history", { messages })
       }
     }
@@ -339,6 +351,7 @@ export class LiveRoom extends DurableObject {
     const paused = room.chat.mode === "off"
     const result = applyChatEvent(room.chat, participant, event, room.design.template)
     if (result.error) return reject(result.error)
+    if (result.changed === "unchanged") return
     if (result.changed === "typing") {
       if (Date.now() - (member.typingAt ?? 0) < 1000) return
       socket.serializeAttachment({ ...member, typingAt: Date.now() })
@@ -361,12 +374,12 @@ export class LiveRoom extends DurableObject {
       }
       return this.syncChat(room, { permissions: true, resumed: paused && room.chat.mode !== "off" })
     }
-    if (result.changed === "name") return this.syncChat(room)
+    if (result.changed === "name") this.syncChat(room, { renamed: participant })
     const oldest = room.chat.messages[0].id
     for (const peer of this.members()) {
       const id = peer.deserializeAttachment().participant
-      if (id && canRead(room.chat, id, result.message.id)) {
-        this.send(peer, result.changed === "message" ? "chat_message" : "chat_reactions", { message: result.message, oldest })
+      if (id && canRead(room.chat, id, result.message)) {
+        this.send(peer, result.changed === "reaction" ? "chat_reactions" : "chat_message", { message: result.message, oldest })
       }
     }
   }

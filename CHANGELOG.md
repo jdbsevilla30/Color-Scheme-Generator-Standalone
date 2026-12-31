@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Live Preview sessions
+
+- Enter a display name to start or join a session. Names show **(Host)** or **(Guest)**. A guest’s name change appears in chat history, and earlier messages keep the original name.
+- Chat opens automatically for the host and guests with access, including guests who receive approval during a session.
+- Guests can choose **Leave session** or close the tab. Reopening the original link in the same browser restores their name and permissions while the session is active.
+
 ## 2026-12-31 · Phase 6
 
 ### Shared Live Preview and chat

@@ -1,24 +1,28 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowDown, MapPin, MessageCircle, MessageSquareText, Send, SmilePlus, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { ChatPeople, GuestName } from "./chat-people"
+import { ChatPeople, ParticipantName } from "./chat-people"
 import { ChatPin } from "./chat-pin"
-import { REACTIONS, TEXT_LIMIT, targetLabel } from "./chat-protocol"
+import { participantLabel, REACTIONS, TEXT_LIMIT, targetLabel } from "./chat-protocol"
 import { secret } from "./protocol"
 import "./chat.css"
 
 function Message({ message, chat, onLocate }) {
   const [reactions, setReactions] = useState(false)
   const { self, access } = chat.model.info
-  const { name, number, target, time } = message
+  const { name, target, time } = message
   const mine = self.id === message.author
   const date = new Date(time)
+  const timestamp = <time dateTime={date.toISOString()}>{date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+  if (message.kind === "rename") return <li className="chat-event">
+    <p>{message.text}</p>{timestamp}
+  </li>
   const values = Object.values(message.reactions)
   return <li className="chat-message" data-mine={mine}>
     <div className="chat-byline">
-      <GuestName person={{ name, number }} />
+      <ParticipantName person={{ name, id: message.author }} />
       {mine && <small>(you)</small>}
-      <time dateTime={date.toISOString()}>{date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+      {timestamp}
       {access === "write" && <button type="button" className="chat-react" aria-label={"React to message " + message.id}
         title="Add a reaction" aria-expanded={reactions} onClick={() => setReactions(!reactions)}><SmilePlus size={16} /></button>}
     </div>
@@ -82,7 +86,7 @@ function Discussion({ chat, template }) {
   const write = access === "write"
   const online = people.filter(person => person.online)
   const waiting = mode === "approval" && online.some(person => person.access === "default")
-  const writers = online.filter(person => typing[person.id]).map(person => person.name)
+  const writers = online.filter(person => typing[person.id]).map(participantLabel)
   const unreadBadge = unread > 0 && <span className="chat-unread" aria-label={unread + (unread === 1 ? " unread message" : " unread messages")}>{unread}</span>
 
   useLayoutEffect(() => {
@@ -104,7 +108,7 @@ function Discussion({ chat, template }) {
   }, [messages, pending, failed, self.id])
 
   useLayoutEffect(() => {
-    if (pane && !pin) closeButton.current?.focus({ preventScroll: true })
+    if (pane && !pin && document.activeElement === document.body) closeButton.current?.focus({ preventScroll: true })
   }, [Boolean(pane), Boolean(pin)])
 
   function close() {
@@ -152,7 +156,7 @@ function Discussion({ chat, template }) {
       <Messages chat={chat} onLocate={choice => setPin({ target: choice })} />
       <div className="chat-typing" role="status">
         {writers.length ? (writers.length === 1 ? writers[0] + " is typing…" : "Several people are typing…")
-          : write ? "Posting as " + self.name : "Read only · You can follow this conversation."}
+          : write ? "Posting as " + participantLabel(self) : "Read only · You can follow this conversation."}
       </div>
       {write && <form className="chat-form" onSubmit={event => { event.preventDefault(); post() }}>
         {target && <button type="button" className="chat-target" aria-label="Remove comment pin" onClick={() => setTarget(null)}>
