@@ -13,9 +13,17 @@ const origin = "http://127.0.0.1:8788"
 const api = "/api/live/sessions"
 const heading = (page, name) => page.frameLocator("iframe").getByRole("heading", { name })
 const button = (page, name) => page.getByRole("button", { name, exact: true })
+async function expectManualCopy(field) {
+  await expect(field).toBeFocused()
+  await expect(field).toBeInViewport()
+  expect(await field.evaluate(input => input.readOnly && input.value.length > 0 &&
+    input.selectionStart === 0 && input.selectionEnd === input.value.length)).toBe(true)
+}
 const roomLink = async (page) => {
   await button(page, "Copy live preview link").click()
-  return page.getByLabel("Link to copy").inputValue()
+  const field = page.getByLabel("Link to copy")
+  await expectManualCopy(field)
+  return field.inputValue()
 }
 
 async function send(request, path, data, { bearer, method = "POST", from = origin } = {}) {
@@ -35,18 +43,65 @@ async function expectWindowFit(page, expanded = false) {
   }, expanded)).toEqual([0, 0, 0, 0, 0, 0])
 }
 
+// The connection label must never push the editor's actions onto another line.
+async function previewControls(page) {
+  const original = page.viewportSize()
+  const layouts = {}
+  await page.evaluate(() => document.fonts.ready)
+  async function measure(width, largeText = false) {
+    await page.setViewportSize({ width, height: 800 })
+    const section = page.locator(".preview-section")
+    const layout = await section.evaluate(root => {
+      const top = root.getBoundingClientRect().top
+      const position = el => {
+        const box = el.getBoundingClientRect()
+        return [box.left, box.top - top, box.width, box.height].map(Math.round)
+      }
+      return {
+        fields: [...root.querySelectorAll(".design-toolbar select")].map(position),
+        actions: [...root.querySelectorAll(".design-toolbar .palette-actions > button")].map(position),
+        toggle: position(root.querySelector(".check-toggle")),
+        summary: position(root.querySelector(".check-summary .check-mode, .check-summary strong")),
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      }
+    })
+    const { fields, actions, toggle, summary, overflow } = layout
+    expect(overflow).toBe(false)
+    expect(actions).toHaveLength(4)
+    expect(new Set(actions.map(rect => rect[1])).size).toBe(largeText ? 4 : width < 768 ? 2 : 1)
+    if (width >= 1280) expect(actions[0][1]).toBe(fields[0][1])
+    expect(toggle[0] + toggle[2] <= summary[0] || toggle[1] + toggle[3] <= summary[1]).toBe(true)
+    return layout
+  }
+  for (const width of [320, 375, 768, 1024, 1280, 1440]) layouts[width] = await measure(width)
+  if (page.context().browser()?.browserType().name() === "chromium") {
+    const session = await page.context().newCDPSession(page)
+    await session.send("Page.setFontSizes", { fontSizes: { standard: 32 } })
+    layouts.enlarged = await measure(320, true)
+    await session.send("Page.setFontSizes", { fontSizes: { standard: 16 } })
+    await session.detach()
+  }
+  await page.setViewportSize(original)
+  return layouts
+}
+
 test("shared previews fill the window and can switch to the editor's device size", async ({ page, browser }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: () => Promise.reject(new Error("Clipboard denied")) } })
   })
   await page.goto(designShareUrl(fixture({ template: "event" }), origin))
+  await expect(button(page, "Share preview")).toBeVisible()
+  const beforeSharing = await previewControls(page)
   await button(page, "Share preview").click()
   const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("heading", { name: "Share preview" })).toBeFocused()
   await enableLivePreview(dialog)
   await button(dialog, "Start session").click()
   await expect(dialog.getByText("Connected", { exact: true })).toBeVisible()
+  await expect(button(dialog, "Copy live preview link")).toBeFocused()
   const href = await roomLink(dialog)
   await button(dialog, "Done").click()
+  await expect(button(page, "Close live chat")).toBeFocused()
   const guest = await browser.newPage()
   try {
     await joinPreview(guest, href, "Riley")
@@ -54,6 +109,28 @@ test("shared previews fill the window and can switch to the editor's device size
     await expect(site.locator("h1")).toHaveText("A one-day forum on open neighborhood data.")
     await button(guest, "Close live chat").click()
     await button(page, "Close live chat").click()
+    await expect(page.locator(".preview-heading .live-status")).toHaveText("Connected")
+    expect(await previewControls(page)).toEqual(beforeSharing)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await button(page, "Customize website").click()
+    const panel = page.locator("#website-customizer")
+    const field = panel.getByLabel("Main heading", { exact: true })
+    await field.fill("Spring festival")
+    await expect(site.locator("h1")).toHaveText("Spring festival")
+    await panel.evaluate(el => el.scrollIntoView({ block: "start" }))
+    const launcher = await button(page, "Live chat").boundingBox()
+    for (const name of ["Reset text", "Fit to screen", "Done"]) {
+      const control = button(panel, name)
+      await expect(control).toBeInViewport({ ratio: 1 })
+      const box = await control.boundingBox()
+      expect(box.x + box.width).toBeLessThanOrEqual(launcher.x)
+    }
+    await button(panel, "Fit to screen").click()
+    await expect(page.frameLocator("dialog[open] iframe").locator("h1")).toHaveText("Spring festival")
+    await button(page, "Close fullscreen preview").click()
+    await expect(field).toBeFocused()
+    await button(panel, "Done").click()
+    await page.setViewportSize({ width: 1280, height: 800 })
     await expect(button(guest, "Live chat")).toBeVisible()
     for (const [width, height] of [[1920, 950], [1280, 720], [768, 1024], [320, 720], [844, 390]]) {
       await guest.setViewportSize({ width, height })
@@ -85,8 +162,18 @@ test("shared previews fill the window and can switch to the editor's device size
     await button(guest, "Fit window").click()
     await expectWindowFit(guest)
     await button(page, "Share preview").click()
+    await expect(dialog.getByRole("heading", { name: "Share preview" })).toBeFocused()
+    await button(dialog, "Revoke link").click()
+    await expect(button(dialog, "Cancel")).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(button(dialog, "Revoke link")).toBeFocused()
+    await button(dialog, "End session").click()
+    await expect(button(dialog, "Cancel")).toBeFocused()
+    await button(dialog, "Cancel").click()
+    await expect(button(dialog, "End session")).toBeFocused()
     await button(dialog, "End session").click()
     await button(dialog, "Confirm end session").click()
+    await expect(button(dialog, "Done")).toBeFocused()
     await expect(guest.locator("iframe")).toHaveCount(0)
   } finally { await guest.close() }
 })
@@ -173,10 +260,18 @@ test("editor shares to separate mobile and desktop viewers and restores after re
     await expect(dialog.getByText("Live settings updated.")).toBeVisible()
     await expectWindowFit(first)
     await button(first, "Exports").click()
+    await first.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new Error("Denied") } },
+    }))
+    await button(first, "Copy Design JSON").click()
+    const exported = first.getByLabel("Export text")
+    await expectManualCopy(exported)
+    expect(JSON.parse(await exported.inputValue()).template).toBe("portfolio")
     await expect(button(first, "Download Website ZIP")).toBeVisible()
     const download = first.waitForEvent("download")
     await button(first, "Download Website ZIP").click()
     expect((await download).suggestedFilename()).toBe("website.zip")
+    await expect(exported).toHaveCount(0)
 
     const response = await send(request, path + "/artifact", { format: "website.zip", copy: false }, { bearer: grant })
     expect(response.ok()).toBe(true)
@@ -288,13 +383,20 @@ test("live viewers follow customized designs and resets while uploaded artwork s
     await expect(local.getByRole("img", { name: privateText + " edited" })).toBeVisible()
     await button(page, "Customize website").click()
     await button(panel, "Reset text").click()
+    await expect(button(dialog, "Cancel")).toBeFocused()
+    await button(dialog, "Cancel").click()
+    await expect(heading(guest, "Lunch & a latte")).toBeVisible()
+    await button(panel, "Reset text").click()
+    await button(dialog, "Confirm reset").click()
     await expect(heading(guest, "Coffee first. Stay for lunch.")).toBeVisible()
     await tab("Style").click()
     await button(panel, "Reset style").click()
+    await button(dialog, "Confirm reset").click()
     await expect(site.locator("html")).toHaveAttribute("data-button-style", "solid")
     await expect(site.locator(".hero")).toHaveCSS("background-image", "none")
     await tab("Media").click()
     await button(panel, "Reset media").click()
+    await button(dialog, "Confirm reset").click()
     await expect.poll(() => edits.some(delta => delta.media === null)).toBe(true)
     await expect(site.locator("img")).toHaveCount(0)
     await button(page, "Share preview").click()
@@ -424,6 +526,7 @@ test("a service outage keeps standard sharing and the editor usable", async ({ p
   await expect(dialog.getByRole("alert")).toHaveText(/Live sharing is unavailable/)
   await button(dialog, "Copy preview link").click()
   await expect(dialog.getByLabel("Link to copy")).toHaveValue(/\?design=/)
+  await expectManualCopy(dialog.getByLabel("Link to copy"))
   await button(dialog, "Done").click()
   await page.getByLabel("Template").selectOption("dashboard")
   await expect(heading(page, "Dispatch overview")).toBeVisible()
@@ -480,7 +583,7 @@ test("a live preview pauses across projects and reconnects to the latest design 
     await button(page, "Customize website").click()
     await page.getByLabel("Main heading", { exact: true }).fill("Personal draft")
     await button(page, "Projects").click()
-    await button(dialog, "Open project Public demo").click()
+    await dialog.getByRole("button", { name: /^Open project Public demo\b/ }).click()
     await expect(viewer.getByText(/Host offline/)).toHaveCount(0)
     await expect(heading(viewer, "I build tools for curious people.")).toBeVisible()
     await expect(heading(viewer, "Personal draft")).toHaveCount(0)

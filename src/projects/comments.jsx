@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Check, MessageSquare, Reply, RotateCcw, Send, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -41,6 +41,7 @@ export function Comments({ current }) {
   const { threads, role } = record
   const [name, setName] = useState(current.author)
   const [text, setText] = useState("")
+  const comment = useRef(null)
   const [target, setTarget] = useState("design")
   const [reviewed, setReviewed] = useState(null)
   const [responding, setResponding] = useState(null)
@@ -72,6 +73,9 @@ export function Comments({ current }) {
         setReviewed(null)
         setResolved(false)
         setNotice(command.action === "reply" ? "Reply added." : "Comment added.")
+        if (document.activeElement === document.body || comment.current?.form?.contains(document.activeElement)) {
+          comment.current?.focus()
+        }
       } else if (command.action === "resolve") {
         setResolved(false)
         setNotice(command.resolved ? "Thread resolved." : "Thread reopened.")
@@ -92,7 +96,7 @@ export function Comments({ current }) {
 
   function reply(thread) {
     setResponding(thread)
-    const input = document.getElementById("project-comment")
+    const input = comment.current
     input?.focus()
     input?.scrollIntoView({ block: "nearest" })
   }
@@ -122,7 +126,7 @@ export function Comments({ current }) {
         </div>
         {original && <div className="project-reply-to">Replying to {original.author} · {original.text}</div>}
         <label className="sr-only" htmlFor="project-comment">{original ? "Reply" : "Comment"}</label>
-        <textarea id="project-comment" value={text} rows={3} maxLength={LIMITS.text} required
+        <textarea ref={comment} id="project-comment" value={text} rows={3} maxLength={LIMITS.text} required
           onChange={e => {
             setText(e.target.value)
             if (!responding && reviewed === null) setReviewed(current.replacement)

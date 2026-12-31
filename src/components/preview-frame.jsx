@@ -161,7 +161,7 @@ export function FullscreenPreview({ onClose, frameProps }) {
   return (
     <dialog className="preview-fullscreen" ref={dialog} aria-labelledby="fullscreen-preview-title" onClose={onClose}>
       <h2 className="sr-only" id="fullscreen-preview-title">{frameProps.title}</h2>
-      <PreviewFrame {...frameProps} fullscreen onEscape={close} />
+      <PreviewFrame {...frameProps} title={frameProps.title + " · Fullscreen"} fullscreen onEscape={close} />
       <Button ref={closeButton} className="preview-fullscreen-close" type="button" variant="ghost" size="icon" aria-label="Close fullscreen preview" onClick={close}>
         <X aria-hidden="true" className="text-white" strokeWidth={5} />
         <X aria-hidden="true" className="text-black" />

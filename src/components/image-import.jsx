@@ -2,23 +2,28 @@ import { useRef, useState } from "react"
 import { ImagePlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { IMAGE_ACCEPT, extractImageColors } from "@/lib/image-colors"
+import { availableColors, PALETTE_SIZE } from "@/lib/palette"
 
-export function ImageImport({ unlocked, onSeed, onApply }) {
+export function ImageImport({ palette, onSeed, onApply }) {
   const [colors, setColors] = useState([])
+  const [filename, setFilename] = useState("")
   const [dragging, setDragging] = useState(false)
   const [status, setStatus] = useState(null)
   const selection = useRef(0)
-  const canApply = unlocked > 0 && colors.length >= unlocked
+  const size = palette?.colors.length ?? PALETTE_SIZE
+  const unlocked = palette ? palette.locks.filter(lock => !lock).length : size
+  const available = availableColors(palette, colors).length
+  const canApply = unlocked > 0 && available >= unlocked
 
   async function load(file) {
     if (!file) return
     const current = ++selection.current
     setColors([])
+    setFilename(file.name)
     setStatus({ text: "Extracting colors…" })
     try {
-      const extracted = await extractImageColors(file, unlocked)
+      const extracted = await extractImageColors(file, size)
       if (current !== selection.current) return
       setColors(extracted)
       setStatus({ text: `Found ${extracted.length} ${extracted.length === 1 ? "color" : "colors"}.` })
@@ -45,9 +50,10 @@ export function ImageImport({ unlocked, onSeed, onApply }) {
           setDragging(false)
           load(event.dataTransfer.files[0])
         }}>
-          <div className="field">
-            <label htmlFor="image-file">Image file</label>
-            <Input id="image-file" className="image-file" type="file" accept={IMAGE_ACCEPT} onChange={(event) => {
+          <div className="image-file">
+            <label htmlFor="image-file">Choose image file</label>
+            <span className="subtle" id="image-name">{filename || "or drop an image here"}</span>
+            <input id="image-file" type="file" aria-describedby="image-name" accept={IMAGE_ACCEPT} onChange={(event) => {
               load(event.target.files[0])
               event.target.value = ""
             }} />
@@ -56,12 +62,12 @@ export function ImageImport({ unlocked, onSeed, onApply }) {
         <p className="status" data-kind={status?.kind} role="status">{status?.text}</p>
         {colors.length > 0 && (
           <>
-            <p className="field-label">Use a color as the seed</p>
+            <p className="field-label">Choose a base color</p>
             <ul className="image-colors">
               {colors.map((color) => (
                 <li key={color}>
                   <DialogClose asChild>
-                    <Button type="button" variant="outline" className="hex" aria-label={`Use ${color} as seed`} onClick={() => onSeed(color)}>
+                    <Button type="button" variant="outline" className="hex" aria-label={`Use ${color} as base color`} onClick={() => onSeed(color)}>
                       <i aria-hidden="true" style={{ background: color }} />{color}
                     </Button>
                   </DialogClose>
@@ -71,7 +77,9 @@ export function ImageImport({ unlocked, onSeed, onApply }) {
             <DialogClose asChild>
               <Button type="button" disabled={!canApply} onClick={() => onApply(colors)}>Fill unlocked slots</Button>
             </DialogClose>
-            {!canApply && <p className="subtle">{unlocked ? `This palette needs ${unlocked} extracted colors to fill its unlocked slots.` : "Unlock a color before applying image colors."}</p>}
+            {!canApply && <p className="subtle">{unlocked
+              ? `${available} of ${unlocked} distinct colors available after locks. Choose a base color or try a different image.`
+              : "Unlock a color before applying image colors."}</p>}
           </>
         )}
       </DialogContent>

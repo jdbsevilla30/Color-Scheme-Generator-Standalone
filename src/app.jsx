@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { ArrowUpRight, RotateCw } from "lucide-react"
+import { ArrowUpRight, Hourglass, RotateCw, Undo2 } from "lucide-react"
 import { ColorTools } from "@/components/color-tools"
 import { CustomColor } from "@/components/custom-color"
 import { HarmonySelect } from "@/components/harmony-select"
@@ -13,9 +13,10 @@ import { ProjectBar } from "@/projects/bar"
 import { same, STARTER_PALETTE } from "@/projects/model"
 import { Swatch } from "@/components/swatch"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { useCopyFallback } from "@/components/use-copy-fallback"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DEFAULT_HARMONY, DEFAULT_SEED, HARMONIES, MAX_PALETTE_SIZE, PALETTE_SIZE, fetchPalette, fillUnlocked, normalizeHex, resizePalette } from "@/lib/palette"
+import { DEFAULT_HARMONY, DEFAULT_SEED, HARMONIES, MAX_PALETTE_SIZE, PALETTE_SIZE, fetchPalette, normalizeHex, resizePalette } from "@/lib/palette"
 import { DEFAULT_ROLES, ROLE_LABELS } from "@/lib/preview"
 import { refreshAssignment, setManualRole } from "@/lib/assignment"
 import { websiteReport } from "@/lib/website-contrast"
@@ -81,8 +82,10 @@ export function App({ workspace }) {
   const [history, setHistory] = useState(() => project ? [] : loadHistory())
   const [invalidLink, setInvalidLink] = useState(initial.invalid)
   const [pending, setPending] = useState(false)
+  const [deleted, setDeleted] = useState(null)
   const [status, setStatus] = useState(null)
   const [manualCopy, setManualCopy] = useState(null)
+  const copyField = useCopyFallback(status?.manualCopy && status)
   const design = useMemo(() => ({ ...settings, version: 1, palette }), [settings, palette])
   // Only the active fill affects rendering and contrast. A paused placement
   // can still be resumed from a shared design or its JSON.
@@ -100,6 +103,7 @@ export function App({ workspace }) {
   }, project?.draftKey)
   const report = useMemo(() => website.palette && websiteReport(website), [website])
   const liveGradientRef = useRef(null)
+  const reviewContrast = useRef(null)
   const paletteSize = palette?.colors.length ?? PALETTE_SIZE
   const locked = palette?.locks.filter(Boolean).length ?? 0
   const unlocked = paletteSize - locked
@@ -112,6 +116,7 @@ export function App({ workspace }) {
   const request = useRef(null)
   const copyRequest = useRef(0)
   const seedField = useRef(null)
+  const generateButton = useRef(null)
   const paletteList = useRef(null)
   const focusAfterDelete = useRef(null)
   const initialSection = useRef(window.location.hash)
@@ -149,8 +154,9 @@ export function App({ workspace }) {
 
   function updatePalette(next, record = false, previous = null, removed) {
     copyRequest.current++
+    setDeleted(null)
     setManualCopy(null)
-    setStatus((message) => message?.manualCopy || ["preview", "tools"].includes(message?.area) ? null : message)
+    setStatus(null)
     const before = paletteRef.current?.colors
     if (before && next.colors.length < before.length) resizeToolSelections(before, next.colors, removed)
     paletteRef.current = next
@@ -173,9 +179,10 @@ export function App({ workspace }) {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
+    copyRequest.current++
     setPending(true)
     setManualCopy(null)
-    setStatus({ text: "Generating palette…" })
+    setStatus(null)
     let timer
     try {
       let colors = []
@@ -190,19 +197,16 @@ export function App({ workspace }) {
       }
       if (request.current !== controller) return
       const current = paletteRef.current
-      if ((current?.locks.filter(Boolean).length ?? 0) > count) {
-        throw new Error("Unlock colors or increase the palette size to keep all locked colors.")
-      }
       updateColors({
         seed,
         harmony: mode,
         ...resizePalette(current, count, colors),
         ...assignmentSettings(current),
       })
-      setStatus({ text: "Palette generated.", kind: "success" })
+      setStatus({ text: "Palette generated.", kind: "success", area: "generator" })
     } catch (error) {
       if (request.current !== controller) return
-      setStatus({ text: error.message, kind: "error" })
+      setStatus({ text: error.message, kind: "error", area: "generator" })
     } finally {
       clearTimeout(timer)
       if (request.current === controller) {
@@ -227,11 +231,7 @@ export function App({ workspace }) {
   useEffect(() => { if (!project) saveHistory(history) }, [project, history])
 
   useEffect(() => {
-    if (status?.area !== "tools") return
-    if (status.manualCopy) {
-      document.getElementById("tools-manual-copy")?.focus()
-      return
-    }
+    if (status?.manualCopy || status?.area !== "tools") return
     const timer = setTimeout(() => setStatus(current => current === status ? null : current), 3000)
     return () => clearTimeout(timer)
   }, [status])
@@ -276,6 +276,7 @@ export function App({ workspace }) {
       return
     }
     applied.current = project.replacement
+    setDeleted(null)
     const next = project.draft
     const cloud = project.access.cloud
     const paletteChanged = !same(paletteRef.current, next.design.palette)
@@ -297,8 +298,7 @@ export function App({ workspace }) {
     if (index === null) return
     focusAfterDelete.current = null
     const swatch = paletteList.current?.children[index]
-    const button = swatch?.querySelector("[data-swatch-delete]:enabled") ?? swatch?.querySelector("[data-swatch-edit]")
-    button?.focus()
+    swatch?.querySelector("[data-swatch-edit]")?.focus()
   }, [paletteSize])
 
   function changeSeed(value) {
@@ -326,6 +326,7 @@ export function App({ workspace }) {
     }
     changeSeed(seed)
     setInvalidLink(false)
+    if (event.nativeEvent.submitter?.name === "retry") generateButton.current.focus()
     generate(seed, harmony, count)
   }
 
@@ -333,6 +334,7 @@ export function App({ workspace }) {
     const current = paletteRef.current
     if (current.colors[index] === hex) return
     if (current.colors.includes(hex)) return `${hex} is already in the palette.`
+    cancelGeneration()
     updateColors({
       ...current,
       colors: current.colors.map((color, position) => position === index ? hex : color),
@@ -348,6 +350,10 @@ export function App({ workspace }) {
       ...current,
       locks,
     }, true, current)
+    const color = current.colors[index]
+    setStatus({ text: locks[index]
+      ? `${color} stays during generation and image import. You can still edit or delete it.`
+      : `${color} unlocked.` })
   }
 
   function addColor(hex, role, area = "palette") {
@@ -392,6 +398,23 @@ export function App({ workspace }) {
     setCountText((value) => Number(value) === size + 1 ? String(size) : value)
     setCountError(null)
     setStatus({ text: `${color} deleted from the palette.`, kind: "success" })
+    setDeleted({
+      index, palette: current, countText, elementColors: settings.elementColors,
+      foreground: preview.foreground, background: preview.background,
+      shadeIndex: tools.shadeIndex, gradient: tools.gradient,
+    })
+  }
+
+  function undoDelete() {
+    cancelGeneration()
+    focusAfterDelete.current = deleted.index
+    updatePalette(deleted.palette, true)
+    setSettings(current => ({ ...current, elementColors: deleted.elementColors }))
+    setPreview(current => ({ ...current, foreground: deleted.foreground, background: deleted.background }))
+    setTools(current => ({ ...current, shadeIndex: deleted.shadeIndex, gradient: deleted.gradient }))
+    setCountText(deleted.countText)
+    setCountError(null)
+    setStatus({ text: `${deleted.palette.colors[deleted.index]} restored.`, kind: "success" })
   }
 
   function changeRole(role, index) {
@@ -436,8 +459,7 @@ export function App({ workspace }) {
 
   function applyImageColors(colors) {
     const current = paletteRef.current
-    const slots = current?.locks.filter((lock) => !lock).length ?? PALETTE_SIZE
-    if (!slots || colors.length < slots) return
+    const next = resizePalette(current, current?.colors.length ?? PALETTE_SIZE, colors)
     cancelGeneration()
     setInvalidLink(false)
     setManualCopy(null)
@@ -446,9 +468,7 @@ export function App({ workspace }) {
     updateColors({
       seed: picker,
       harmony,
-      colors: current ? fillUnlocked(current, colors) : colors.slice(0, PALETTE_SIZE),
-      locks: current?.locks ?? Array(PALETTE_SIZE).fill(false),
-      roles: current?.roles ?? DEFAULT_ROLES,
+      ...next,
       source: "image",
       ...assignmentSettings(current),
     })
@@ -465,11 +485,13 @@ export function App({ workspace }) {
     } catch {
       if (current !== copyRequest.current) return
       setManualCopy(value)
-      setStatus({ text: "Clipboard unavailable. Select and copy the value below.", kind: "error", manualCopy: true, area })
+      setStatus({ text: "Clipboard unavailable. Copy the selected value below.", kind: "error", manualCopy: true, area })
     }
   }
 
   function changeSettings(change) {
+    // Undo must never roll a newer color link or placement back.
+    if (typeof change === "function" || Object.hasOwn(change, "elementColors")) setDeleted(null)
     copyRequest.current++
     setManualCopy(null)
     setStatus((message) => message?.manualCopy || ["preview", "tools"].includes(message?.area) ? null : message)
@@ -485,6 +507,7 @@ export function App({ workspace }) {
   }
 
   function changeTools(change) {
+    if ("gradient" in change || "shadeIndex" in change) setDeleted(null)
     clearToolFeedback(Object.hasOwn(change, "gradient"))
     setTools(current => ({ ...current, ...change }))
   }
@@ -495,6 +518,7 @@ export function App({ workspace }) {
   }
 
   function changePreview(next) {
+    if (next.foreground !== preview.foreground || next.background !== preview.background) setDeleted(null)
     clearToolFeedback(next.siteMode !== preview.siteMode || next.colorMode !== preview.colorMode)
     setPreview(next)
   }
@@ -506,6 +530,16 @@ export function App({ workspace }) {
       if (target instanceof HTMLElement) target.focus({ preventScroll: true })
       document.getElementById("color-tools")?.scrollIntoView({ block: "start" })
     })
+  }
+
+  function jumpToSection(event) {
+    // The project route uses the URL fragment to resume this tab on reload.
+    const target = document.getElementById(event.currentTarget.hash.slice(1))
+    if (!target) return
+    event.preventDefault()
+    if (target.id === "contrast-checks") reviewContrast.current?.()
+    target.focus({ preventScroll: true })
+    target.scrollIntoView({ block: "start" })
   }
 
   function applyContrastFix({ design: next, selection, hex }) {
@@ -532,11 +566,11 @@ export function App({ workspace }) {
     const active = (status?.area ?? "palette") === area
     const message = active ? status : null
     return <>
-      <p className="status" data-kind={message?.kind} role="status">{message?.text}</p>
+      <p className="status" id={area + "-status"} data-kind={message?.kind} role="status">{message?.text}</p>
       {message?.manualCopy && manualCopy !== null && (
         <div className="field manual-copy">
           <label htmlFor={area + "-manual-copy"}>Value to copy</label>
-          <textarea id={area + "-manual-copy"} className="hex" readOnly value={manualCopy} rows={Math.min(8, manualCopy.split("\n").length + 1)} onFocus={(event) => event.target.select()} />
+          <textarea ref={copyField} id={area + "-manual-copy"} aria-describedby={area + "-status"} className="hex" readOnly value={manualCopy} rows={Math.min(8, manualCopy.split("\n").length + 1)} onFocus={(event) => event.target.select()} />
         </div>
       )}
     </>
@@ -561,10 +595,10 @@ export function App({ workspace }) {
         {saved === null && <p className="status" data-kind="error" role="alert">Session not saved. Browser storage is blocked or full. Export your design before leaving.</p>}
         {project ? <ProjectBar workspace={workspace} /> : <div className="intro">
           <h1>Find your palette.</h1>
-          <p>Start with a base color, choose a harmony, and add the colors your project needs.</p>
+          <p>Start with a base color or an image.</p>
         </div>}
 
-        <form className="toolbar" onSubmit={submit}>
+        <form id="generator" className="toolbar" onSubmit={submit}>
           <div className="field seed-field">
             <label htmlFor="seed-hex">Base color</label>
             <div className="seed-control">
@@ -580,35 +614,59 @@ export function App({ workspace }) {
           <HarmonySelect value={harmony} onChange={setHarmony} seed={picker} />
 
           <div className="field count-field">
-            <label htmlFor="palette-count">Palette size</label>
+            <div className="count-label">
+              <label className="field-label" htmlFor="palette-count">Palette size</label>
+              <span className="subtle" id="palette-count-hint">1–{MAX_PALETTE_SIZE}<span className="sr-only"> colors</span></span>
+            </div>
             <Input id="palette-count" name="count" type="number" min={1} max={MAX_PALETTE_SIZE} step={1} required value={countText}
               aria-invalid={Boolean(countError)} aria-describedby={countError ? "palette-count-error palette-count-hint" : "palette-count-hint"} onChange={(event) => {
+                setDeleted(null)
                 setCountText(event.target.value)
                 setCountError(null)
               }} />
-            <p className="subtle" id="palette-count-hint">1–{MAX_PALETTE_SIZE} colors</p>
             {countError && <p className="field-error" id="palette-count-error" role="alert">{countError}</p>}
           </div>
 
-          <Button className="generate" type="submit" disabled={noChanges} aria-describedby={noChanges ? "locked-message" : undefined}><RotateCw /> Generate palette</Button>
-          <ImageImport unlocked={unlocked} onSeed={importSeed} onApply={applyImageColors} />
+          <Button ref={generateButton} className="generate" type="submit" disabled={noChanges} aria-busy={pending}
+            aria-describedby={noChanges ? "locked-message" : undefined}>
+            {pending ? <Hourglass /> : <RotateCw />} Generate palette
+          </Button>
+          <ImageImport palette={palette} onSeed={importSeed} onApply={applyImageColors} />
           {noChanges && <p className="subtle self-center" id="locked-message" role="status">Unlock a color or increase the palette size to generate new colors.</p>}
         </form>
+        <div className="generator-feedback">
+          <p className="status" role="status" data-kind={status?.area === "generator" ? status.kind : undefined}>
+            {pending ? "Generating palette…" : status?.area === "generator" && status.text}
+          </p>
+          {status?.area === "generator" && status.kind === "error" && !noChanges &&
+            <Button type="submit" name="retry" form="generator" size="compact" variant="outline">Retry</Button>}
+          {palette && !pending && status?.area !== "generator" && <span className="subtle copy-cue">Tap a color to copy its hex value</span>}
+        </div>
         {invalidLink && <p className="status" data-kind="error" role="status">{invalidLink}</p>}
 
         <section className="results" aria-labelledby="palette-title">
           <div className="section-header">
             <div>
               <h2 id="palette-title">Your palette</h2>
-              {palette && <p className="subtle">{palette.source === "image" ? "Image palette" : HARMONIES[palette.harmony]} · {palette.colors.length} colors</p>}
+              {palette && <p className="subtle">{palette.source === "image" ? "Image palette" : HARMONIES[palette.harmony]} · {paletteSize} {paletteSize === 1 ? "color" : "colors"}</p>}
             </div>
-            {palette && <PaletteActions colors={palette.colors} copy={copy} onShare={() => copy(shareUrl(palette, window.location.href), "Share link")}>
+            {palette && <PaletteActions colors={palette.colors} copy={copy} onShare={() => copy(shareUrl(palette, window.location.href), "Palette link")}>
               <CustomColor colorCount={palette.colors.length} onAdd={addColor} />
             </PaletteActions>}
           </div>
+          {palette && <div className="palette-shortcuts">
+            <a href="#tools-title" onClick={jumpToSection}>Skip to color tools</a>
+            <a href="#preview-title" onClick={jumpToSection}>Skip to website preview</a>
+          </div>}
+          {scrollablePalette && <p className="subtle strip-hint" id="strip-hint">Scroll horizontally for more colors.</p>}
           <div aria-busy={pending}>
             {palette ? (
               <ul key={workspaceKey} ref={paletteList} className="palette" aria-label="Palette colors"
+                onClickCapture={event => {
+                  // After removal the second click can land on a different control.
+                  if (deleted && event.detail > 1) event.stopPropagation()
+                }}
+                aria-describedby={scrollablePalette ? "strip-hint" : undefined}
                 data-scrollable={scrollablePalette || undefined} tabIndex={scrollablePalette ? 0 : undefined}>
                 {palette.colors.map((color, index) => (
                   <Swatch key={`${paletteSize}-${index}`} color={color} index={index} locked={palette.locks[index]}
@@ -617,9 +675,12 @@ export function App({ workspace }) {
               </ul>
             ) : <div className="empty-palette" />}
           </div>
+          {deleted && <Button type="button" size="compact" variant="outline" className="undo-delete" onClick={undoDelete}>
+            <Undo2 /> Undo deletion of {deleted.palette.colors[deleted.index]}
+          </Button>}
           {renderFeedback("palette")}
           {report?.failures > 0 && <p className="subtle contrast-notice" role="status">
-            Some website colors have low contrast. <a href="#contrast-checks">Review fixes</a>
+            Some website colors have low contrast. <a href="#contrast-checks" onClick={jumpToSection}>Review fixes</a>
           </p>}
         </section>
         {palette && <ColorTools key={"tools-" + workspaceKey} design={website} tools={tools} onChange={changeTools}
@@ -637,6 +698,7 @@ export function App({ workspace }) {
           onPreviewChange={changePreview}
           onOpenTool={openTool}
           report={report}
+          reviewContrast={reviewContrast}
           onAssignment={next => updatePalette(next, true)}
           onRoleChange={changeRole}
           onAddRoleColor={addColor}

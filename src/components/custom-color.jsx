@@ -68,7 +68,7 @@ export function CustomColor({ colorCount, onAdd, assignRole = false }) {
             <label htmlFor={id + "-hex"}>Hex color</label>
             <div className="seed-control">
               <Input type="color" value={picker.toLowerCase()} aria-label="Pick a custom color" onChange={(event) => changeHex(event.target.value.toUpperCase())} />
-              <Input id={id + "-hex"} name="hex" value={hex} spellCheck={false} autoComplete="off"
+              <Input id={id + "-hex"} data-dialog-focus name="hex" value={hex} spellCheck={false} autoComplete="off"
                 aria-invalid={Boolean(error)} aria-describedby={error ? id + "-error" : undefined} onChange={(event) => changeHex(event.target.value)} />
             </div>
             {error && <p className="field-error" id={id + "-error"} role="alert">{error}</p>}

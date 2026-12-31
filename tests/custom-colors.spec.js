@@ -73,9 +73,9 @@ test("custom swatches and role assignments survive generation, sharing, and expo
   await expect(palette.getByRole("button", { name: "Unlock color 11" })).toBeVisible()
   await expect(site.locator("body")).toHaveCSS("background-color", "rgb(171, 205, 239)")
 
-  for (const button of ["Copy share link", "Copy preview link"]) {
+  for (const button of ["Copy palette link", "Copy preview link"]) {
     await page.getByRole("button", { name: button, exact: true }).click()
-    await expect(page.getByText(button === "Copy share link" ? "Share link copied." : "Preview link copied.")).toBeVisible()
+    await expect(page.getByText(button === "Copy palette link" ? "Palette link copied." : "Preview link copied.")).toBeVisible()
     await page.goto(await page.evaluate(() => navigator.clipboard.readText()))
     await expect(palette.getByRole("listitem")).toHaveCount(11)
     await expect(page.locator("#role-background")).toHaveValue("10")
@@ -151,9 +151,9 @@ test("palette size supports 1–100 colors and preserves locked swatches and the
   expect(requests).toEqual([1, 100])
   await page.locator("#role-accent").selectOption("99")
   await expect(page.getByRole("button", { name: "Add custom color", exact: true })).toBeDisabled()
-  for (const button of ["Copy share link", "Copy preview link"]) {
+  for (const button of ["Copy palette link", "Copy preview link"]) {
     await page.getByRole("button", { name: button, exact: true }).click()
-    await expect(page.getByText(button === "Copy share link" ? "Share link copied." : "Preview link copied.")).toBeVisible()
+    await expect(page.getByText(button === "Copy palette link" ? "Palette link copied." : "Preview link copied.")).toBeVisible()
     await page.goto(await page.evaluate(() => navigator.clipboard.readText()))
     await expect(swatches).toHaveCount(100)
     await expect(size).toHaveValue("100")
@@ -222,7 +222,8 @@ test("deleting a swatch keeps the remaining locks and roles and leaves at least 
   await expect(swatches).toHaveCount(8)
   await expect(size).toHaveValue("8")
   await expect(palette).not.toHaveAttribute("data-scrollable")
-  await expect(palette.getByRole("button", { name: "Delete color 2", exact: true })).toBeFocused()
+  await expect(palette.getByRole("button", { name: "Edit color 2", exact: true })).toBeFocused()
+  await expect(page.getByRole("button", { name: "Undo deletion of #24674E" })).toBeVisible()
   await expect(palette.getByRole("button", { name: "Copy color 2: #BFC99F" })).toBeVisible()
   await expect(palette.getByRole("button", { name: "Unlock color 5", exact: true })).toBeVisible()
   await expect(page.locator("#role-background")).toHaveValue("7")

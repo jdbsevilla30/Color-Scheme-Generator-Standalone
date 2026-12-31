@@ -26,7 +26,7 @@ export function ColorTools({ design, tools, liveGradientRef, onChange, preview, 
     <section className="color-tools" id="color-tools" aria-labelledby="tools-title">
       <Tabs.Root value={tools.tab} onValueChange={tab => onChange({ tab })}>
         <div className="section-header">
-          <h2 id="tools-title">Color tools</h2>
+          <h2 id="tools-title" tabIndex={-1}>Color tools</h2>
           <Tabs.List className="tool-tabs" aria-label="Color tools">
             {TABS.map(([value, label, Icon]) => (
               <Tabs.Trigger key={value} value={value} data-tool={value}><Icon aria-hidden="true" /> {label}</Tabs.Trigger>

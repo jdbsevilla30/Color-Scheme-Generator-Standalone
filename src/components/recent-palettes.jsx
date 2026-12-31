@@ -7,12 +7,12 @@ export function RecentPalettes({ history, onRestore }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="ghost" aria-label="Recent palettes" title="Recent palettes"><History /> <span className="history-trigger-label">Recent<span className="history-trigger-suffix"> palettes</span></span></Button>
+        <Button type="button" className="history-trigger" variant="ghost" aria-label="Recent palettes" title="Recent palettes"><History /> <span><span className="history-trigger-prefix">Recent </span>palettes</span></Button>
       </DialogTrigger>
       <DialogContent closeLabel="Close recent palettes">
         <DialogTitle asChild><h2 className="pr-10">Recent palettes</h2></DialogTitle>
         <DialogDescription className="subtle">
-          {history.length ? "Restore a palette and its settings." : "Generated, opened, and edited palettes appear here."}
+          {history.length ? "Restore colors, locks and palette settings. To restore website edits too, open Sessions." : "Generated, opened and edited palettes appear here."}
         </DialogDescription>
         {history.length > 0 && (
           <ul className="history-list">

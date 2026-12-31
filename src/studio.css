@@ -7,6 +7,7 @@
   --primary: #24674e;
   --primary-foreground: #ffffff;
   --border: #d5ded3;
+  --input: #748276;
   --ring: #24674e;
   --studio-glow: #deead8;
   --studio-shadow: 0 12px 32px #213b2311;
@@ -21,6 +22,7 @@
   --primary: #b8e4c5;
   --primary-foreground: #182e22;
   --border: #374b3e;
+  --input: #839b8a;
   --ring: #b8e4c5;
   --studio-glow: #233b2d;
   --studio-shadow: 0 12px 32px #0004;
@@ -40,16 +42,16 @@ body {
 }
 
 .main {
-  padding-top: clamp(28px, 6vw, 68px);
+  padding-top: clamp(16px, min(4vw, 5vh), 56px);
 }
 
 .intro {
-  margin-bottom: clamp(18px, 3vw, 30px);
+  margin-bottom: clamp(14px, 2vw, 24px);
 }
 
 .intro h1 {
   max-width: 20ch;
-  font-size: clamp(2rem, 5.5vw, 4rem);
+  font-size: clamp(1.875rem, 4.5vw, 3.25rem);
   line-height: 1.02;
 }
 
@@ -70,12 +72,8 @@ body {
   padding: clamp(12px, 2.2vw, 20px);
 }
 
-.results {
-  margin-top: clamp(24px, 4vw, 44px);
-}
-
 .palette {
-  --swatch-height: clamp(154px, 23vw, 278px);
+  --swatch-height: clamp(154px, min(23vw, 31vh), 278px);
 }
 
 .preview-section {

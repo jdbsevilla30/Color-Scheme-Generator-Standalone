@@ -127,10 +127,11 @@ function Discussion({ chat, template }) {
     requestAnimationFrame(() => composer.current?.focus({ preventScroll: true }))
   }} />
   if (!pane) return <Button type="button" className="chat-launch" ref={trigger}
+    title={mode === "off" ? "Manage participants" : "Live chat"}
     aria-label={mode === "off" ? "Manage participants" : "Live chat"} aria-expanded={false}
     onClick={() => chat.show(mode === "off" ? "people" : "chat")}>
     {mode === "off" ? <Users /> : <MessageCircle />}
-    <span className="chat-launch-label">{mode === "off" ? "People" : "Live chat"}</span>
+    <span className="chat-launch-label">{mode === "off" ? "Manage participants" : "Live chat"}</span>
     {unreadBadge || (waiting && <span className="chat-dot" aria-label="Guest awaiting approval" />)}
   </Button>
 
@@ -142,7 +143,7 @@ function Discussion({ chat, template }) {
   }}>
     <div className="chat-header">
       <div><h2>Live chat</h2><span><i className="chat-presence" data-online="true" />{online.length} online</span></div>
-      <Button ref={closeButton} type="button" size="icon" variant="ghost" aria-label="Close live chat" onClick={close}><X /></Button>
+      <Button id="live-chat-close" ref={closeButton} type="button" size="icon" variant="ghost" aria-label="Close live chat" onClick={close}><X /></Button>
     </div>
     <div className="chat-nav">
       <button type="button" aria-pressed={pane === "chat"} disabled={mode === "off"} onClick={() => chat.show("chat")}>

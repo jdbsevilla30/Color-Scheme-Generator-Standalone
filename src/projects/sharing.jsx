@@ -3,7 +3,8 @@ import { Copy, Eye, Link2, MessageSquare, Pencil, ShieldCheck } from "lucide-rea
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { invitation, projectLink } from "./links"
-import { randomId, ROLES } from "./model"
+import { designShareUrl } from "@/design/sharing"
+import { previewDesign, randomId, ROLES } from "./model"
 import { cloudAvailable } from "./storage"
 
 /** @type {Array<[string, typeof Eye, string]>} */
@@ -13,7 +14,7 @@ const options = [
   ["editor", Pencil, "Edit the design, save versions and resolve comments."],
 ]
 
-export function LinkField({ url, label }) {
+export function LinkField({ url, label, action = "Copy link" }) {
   const [copied, setCopied] = useState("")
   return <div className="project-link">
     <div className="project-link-controls">
@@ -28,7 +29,7 @@ export function LinkField({ url, label }) {
           field.select()
           setCopied("Link selected. Copy it from the field.")
         }
-      }}><Copy /> Copy link</Button>
+      }}><Copy /> {action}</Button>
     </div>
     {copied && <p role="status" className="subtle">{copied}</p>}
   </div>
@@ -57,6 +58,19 @@ export function CloudSettings({ workspace }) {
       </div> : <Button size="compact" variant="ghost" onClick={() => confirm(true)}>Disconnect library</Button>)}
     </>}
   </div>
+}
+
+function PreviewLink({ snapshot }) {
+  const { media } = snapshot.design
+  let url
+  try { url = designShareUrl(previewDesign(snapshot), location.href) }
+  catch (error) { return <p className="field-error" role="alert">{error.message}</p> }
+  return <>
+    <p className="subtle">A preview link shares a snapshot of the website. Future edits and project history stay private.</p>
+    {(media?.logoUpload || media?.imageUpload) &&
+      <p className="subtle">Uploaded images and their descriptions stay on this device. The preview uses preset artwork.</p>}
+    <LinkField key={url} label="Preview snapshot link" action="Copy preview link" url={url} />
+  </>
 }
 
 export function Sharing({ workspace }) {
@@ -96,9 +110,11 @@ export function Sharing({ workspace }) {
 
   if (!access.cloud) return <div className="project-cloud-settings">
     <h3>Saved on this device</h3>
-    <p className="subtle">Share a cloud copy of the current design to invite collaborators. This local project, its history and uploaded images stay here.</p>
-    {cloudAvailable ? <Button onClick={() => setPanel("Publish")}>Save cloud copy</Button>
-      : <p className="subtle">This build has no cloud service. You can still share a snapshot with Copy preview link.</p>}
+    <PreviewLink snapshot={current.draft} />
+    {cloudAvailable ? <>
+      <p className="subtle">Save a separate cloud copy to invite collaborators. This project stays on your device.</p>
+      <Button onClick={() => setPanel("Publish")}>Save cloud copy</Button>
+    </> : <p className="subtle">Cloud collaboration needs the live editor.</p>}
   </div>
 
   return <div className="project-sharing">
@@ -114,7 +130,7 @@ export function Sharing({ workspace }) {
             <p className="subtle">{description}</p>
           </div>
           <Button variant="outline" size="compact" disabled={busy} onClick={() => showLink(role, link)}
-            aria-label={(link ? "Show " : "Create ") + role + " link"}><Link2 />{link ? "Show link" : "Create link"}</Button>
+            aria-label={(link ? "Show link for " : "Create link for ") + role}><Link2 />{link ? "Show link" : "Create link"}</Button>
         </div>
         {link && selected?.grant === link.id && <LinkField key={link.id} label={title + " link"} url={selected.url} />}
         {link && (revoking === link.id ? <>

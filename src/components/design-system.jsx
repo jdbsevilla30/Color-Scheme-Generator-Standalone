@@ -3,6 +3,7 @@ import { RadioGroup, Tabs } from "radix-ui"
 import { Check, Copy, Download, Moon, Sun, ZoomIn, ZoomOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
+import { useCopyFallback } from "@/components/use-copy-fallback"
 import { Button as SampleButton, Card, Notice, TextField } from "@/design/components"
 import { COLOR_MODES, VIEWPORTS, normalizeDesign } from "@/design/contract"
 import { downloadFile, downloadUrl } from "@/design/browser"
@@ -201,9 +202,8 @@ export default function DesignSystem({ design, initialTab }) {
   const model = useMemo(() => designSystem(design), [design])
   const system = selectedMode && ["tokens", "components"].includes(tab) ? { ...model, mode: selectedMode } : model
   const preview = useRef(null)
-  const manual = useRef(null)
+  const manual = useCopyFallback(feedback?.value && feedback)
   useEffect(() => {
-    if (feedback?.value) manual.current?.focus()
     if (!feedback || feedback.error) return
     const timer = setTimeout(() => setFeedback(null), 3000)
     return () => clearTimeout(timer)
@@ -220,7 +220,7 @@ export default function DesignSystem({ design, initialTab }) {
       if (id === request.current) setFeedback({ text })
     } catch (error) {
       if (id === request.current) setFeedback({
-        error: true, value, text: value ? "Clipboard unavailable. Select and copy the value below." : error.message || "Export failed. Try again.",
+        error: true, value, text: value ? "Clipboard unavailable. Copy the selected value below." : error.message || "Export failed. Try again.",
       })
     }
   }

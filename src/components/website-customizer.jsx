@@ -3,6 +3,7 @@ import { CloudProject } from "@/projects/context"
 import { RadioGroup, Tabs } from "radix-ui"
 import { ArrowUp, Ban, Check, RotateCcw, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Tooltip } from "@/components/ui/tooltip"
@@ -19,6 +20,36 @@ import { TEMPLATE_MODELS } from "@/design/templates"
 import { prepareWebsiteImage, WEBSITE_IMAGE_ACCEPT } from "@/lib/website-images"
 
 const PANELS = { content: "Text", media: "Media", appearance: "Style" }
+const RESET_SCOPE = {
+  content: "This clears your website name, headings, description, button and footer text, including their color choices.",
+  media: "This removes uploaded artwork, image descriptions, logo and image choices, overlays and media colors. Pending uploads will stop.",
+  appearance: "This restores spacing, button style, website options and element colors. Any active gradient will be turned off.",
+}
+
+function ResetTab({ tab, disabled, onReset, panel }) {
+  const label = "Reset " + PANELS[tab].toLowerCase()
+  return <Dialog>
+    <DialogTrigger asChild>
+      <Button type="button" variant="ghost" size="compact" disabled={disabled}><RotateCcw /> {label}</Button>
+    </DialogTrigger>
+    <DialogContent closeLabel="Close reset confirmation" onCloseAutoFocus={event => {
+      if (!disabled) return
+      event.preventDefault()
+      panel.current?.querySelector('[aria-selected="true"]')?.focus()
+    }}>
+      <DialogTitle className="pr-10">{label}?</DialogTitle>
+      <DialogDescription className="subtle">{RESET_SCOPE[tab]} The other tabs keep their settings.</DialogDescription>
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
+        <DialogClose asChild>
+          <Button type="button" variant="outline" data-dialog-focus>Cancel</Button>
+        </DialogClose>
+        <DialogClose asChild>
+          <Button type="button" onClick={onReset} disabled={disabled}>Confirm reset</Button>
+        </DialogClose>
+      </div>
+    </DialogContent>
+  </Dialog>
+}
 
 function WebsiteOption({ label, checked, onChange }) {
   return <label className="website-option">
@@ -38,7 +69,7 @@ function TextField({ name, label, limit, value = "", fallback, onChange, color =
       <label htmlFor={id}>{label}</label>
       <div className="website-copy-field">
         {name === "description"
-          ? <textarea {...props} rows={3} className="rounded-md border border-border bg-background px-3 py-2 text-sm" />
+          ? <textarea {...props} rows={3} className="rounded-md border border-input bg-background px-3 py-2 text-sm" />
           : <Input {...props} />}
         {color}
       </div>
@@ -294,12 +325,17 @@ function StyleSettings({ design, onSettings, colorControl, colors, onPlacement, 
   )
 }
 
-export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onPlacement, onEditGradient, onPreviewHover }) {
+export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onFit, onPlacement, onEditGradient, onPreviewHover }) {
   const cloud = useContext(CloudProject)
   const [tab, setTab] = useState("content")
   const logo = useWebsiteImage("logo", onSettings)
   const image = useWebsiteImage("image", onSettings)
   const panel = useRef(null)
+  const lastControl = useRef(null)
+  const changed = Object.values(design[tab] ?? {}).some(value => value !== undefined && value !== "") ||
+    Object.keys(COLOR_FIELDS[tab]).some(field => design.elementColors?.[field] !== undefined) ||
+    (tab === "media" && (logo.pending || image.pending || logo.error || image.error)) ||
+    (tab === "appearance" && design.gradient)
   const tokens = resolveTokens(design.palette, mode, design.themes?.[mode])
   const colors = resolveElementColors(design, tokens)
   const artTokens = { ...tokens, accent: colors.illustration, surface: colors.imageBackground,
@@ -366,10 +402,19 @@ export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onP
 
   return (
     <aside ref={panel} className="website-customizer preview-settings" id="website-customizer" hidden={!open} aria-label="Customize website"
+      onBlurCapture={event => {
+        const target = event.target
+        if (event.currentTarget.contains(target) && target.closest('[role="tabpanel"]')) {
+          lastControl.current = { target, scrollY: window.scrollY }
+        }
+      }}
       onKeyDown={event => {
         if (event.key === "Escape" && !event.defaultPrevented && event.target instanceof Node && event.currentTarget.contains(event.target)) onClose()
       }}>
-      {open && <Tabs.Root value={tab} onValueChange={setTab}>
+      {open && <Tabs.Root value={tab} onValueChange={next => {
+        lastControl.current = null
+        setTab(next)
+      }}>
         <Tabs.List className="tool-tabs" aria-label="Website settings">
           {Object.entries(PANELS).map(([id, label]) => <Tabs.Trigger key={id} value={id}>{label}</Tabs.Trigger>)}
         </Tabs.List>
@@ -384,7 +429,13 @@ export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onP
         </Tabs.Content>
         <Tabs.Content value="appearance"><StyleSettings {...{ design, onSettings, colorControl, colors, onPlacement, onEditGradient }} /></Tabs.Content>
         <div className="customizer-actions">
-          <Button type="button" variant="ghost" size="compact" onClick={resetTab}><RotateCcw /> Reset {PANELS[tab].toLowerCase()}</Button>
+          <ResetTab tab={tab} disabled={!changed} onReset={resetTab} panel={panel} />
+          <Button type="button" className="fit-preview" size="compact" variant="outline" aria-haspopup="dialog"
+            onClick={event => {
+              const previous = lastControl.current
+              if (previous?.target.isConnected) onFit(previous.target, previous.scrollY)
+              else onFit(event.currentTarget)
+            }}>Fit to screen</Button>
           <Button type="button" size="compact" onClick={onClose}>Done</Button>
         </div>
       </Tabs.Root>}

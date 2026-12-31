@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ArrowLeft, Bookmark, RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,6 +13,7 @@ function label(info) {
 export function VersionHistory({ current }) {
   const { record } = current
   const [title, setTitle] = useState("")
+  const checkpoint = useRef(null)
   const [notice, setNotice] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -32,6 +33,9 @@ export function VersionHistory({ current }) {
     run({ action: "checkpoint", name: title }, () => {
       setTitle("")
       setNotice("Named version saved.")
+      if (document.activeElement === document.body || checkpoint.current?.form?.contains(document.activeElement)) {
+        checkpoint.current?.focus()
+      }
     })
   }
 
@@ -61,7 +65,7 @@ export function VersionHistory({ current }) {
       <form onSubmit={save} className="version-form">
         <div className="field">
           <label htmlFor="checkpoint-name">Version name</label>
-          <Input id="checkpoint-name" value={title} placeholder="Before review" maxLength={LIMITS.name}
+          <Input ref={checkpoint} id="checkpoint-name" value={title} placeholder="Before review" maxLength={LIMITS.name}
             onChange={event => setTitle(event.target.value)} required />
         </div>
         <Button disabled={busy || !title.trim()} type="submit"><Bookmark /> Save version</Button>
@@ -70,11 +74,12 @@ export function VersionHistory({ current }) {
       {notice && <p role="status" className="project-ok">{notice}</p>}
       <ol className="project-versions" aria-label="Design versions">
         {record.versions.map(version => <li key={version.revision}>
-          <button className="version-row" disabled={busy} aria-label={"Preview version " + version.revision}
+          <button className="version-row" disabled={busy}
             onClick={() => run({ action: "version", revision: version.revision }, ({ snapshot }) =>
               setSelected({ snapshot, version, base: record.revision }))}>
-            <Strip colors={version.colors} />
+            <Strip colors={version.colors} decorative />
             <span>
+              <span className="sr-only">Preview version {version.revision} </span>
               <strong>{version.label && <Bookmark size={13} />} {label(version)}</strong>
               <span className="subtle">{version.author} ({ROLES[version.role]}) · <Stamp at={version.at} /> · {TEMPLATES[version.template]}</span>
             </span>
