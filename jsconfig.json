@@ -23,6 +23,7 @@
     "src",
     "vite.config.js",
     "playwright.config.js",
-    "playwright.live.config.js"
+    "playwright.live.config.js",
+    "playwright.projects.config.js"
   ]
 }

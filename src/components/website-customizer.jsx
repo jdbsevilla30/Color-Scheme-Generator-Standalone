@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useContext, useLayoutEffect, useRef, useState } from "react"
+import { CloudProject } from "@/projects/context"
 import { RadioGroup, Tabs } from "radix-ui"
 import { ArrowUp, Ban, Check, RotateCcw, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -123,6 +124,7 @@ function useWebsiteImage(slot, onSettings) {
 }
 
 function MediaPicker({ picker, design, tokens }) {
+  const cloud = useContext(CloudProject)
   const fileInput = useRef(null)
   const { slot, error, pending, select, update, importFile } = picker
   const logo = slot === "logo"
@@ -152,7 +154,7 @@ function MediaPicker({ picker, design, tokens }) {
           </Tooltip>
         ))}
       </RadioGroup.Root>
-      <div className="upload-actions">
+      {!cloud && <div className="upload-actions">
         {upload && <img src={upload} alt="" className="upload-sample" />}
         <input type="file" hidden ref={fileInput} accept={WEBSITE_IMAGE_ACCEPT} aria-label={"Choose " + label.toLowerCase()} onChange={importFile} />
         <Button type="button" size="compact" variant="outline" onClick={() => fileInput.current.click()}
@@ -161,7 +163,7 @@ function MediaPicker({ picker, design, tokens }) {
         </Button>
         {upload && <Button type="button" size="compact" variant="ghost" aria-label={"Remove uploaded " + label.toLowerCase()}
           onClick={() => select(media[slot])}>Remove</Button>}
-      </div>
+      </div>}
       {pending && <p role="status" className="subtle">Preparing {label.toLowerCase()}…</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
       {!logo && upload && <>
@@ -293,6 +295,7 @@ function StyleSettings({ design, onSettings, colorControl, colors, onPlacement, 
 }
 
 export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onPlacement, onEditGradient, onPreviewHover }) {
+  const cloud = useContext(CloudProject)
   const [tab, setTab] = useState("content")
   const logo = useWebsiteImage("logo", onSettings)
   const image = useWebsiteImage("image", onSettings)
@@ -375,7 +378,9 @@ export function WebsiteCustomizer({ open, design, mode, onSettings, onClose, onP
           <MediaPicker picker={logo} design={design} tokens={{ ...tokens, accent: colors.logo ?? tokens.accent }} />
           <MediaPicker picker={image} design={design} tokens={artTokens} />
           <MediaColors {...{ design, onSettings, colorControl }} />
-          <p className="subtle">PNG, JPEG or WebP up to 12 MB. Uploads stay in local sessions and exports. Preview links use the selected presets.</p>
+          <p className="subtle">{cloud
+            ? "Cloud projects use preset artwork. Create a project on this device to add your own images."
+            : "PNG, JPEG or WebP up to 12 MB. Uploads stay in local projects, sessions and exports. Preview links use the selected presets."}</p>
         </Tabs.Content>
         <Tabs.Content value="appearance"><StyleSettings {...{ design, onSettings, colorControl, colors, onPlacement, onEditGradient }} /></Tabs.Content>
         <div className="customizer-actions">

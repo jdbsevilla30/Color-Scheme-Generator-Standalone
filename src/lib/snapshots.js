@@ -49,6 +49,7 @@ function serialize({ seed, harmony, colors, locks, roles, source, assignment, sh
 
 export function shareUrl(snapshot, location) {
   const url = new URL(location)
+  if (/^#(?:project|library)(?:=|$)/.test(url.hash)) url.hash = ""
   if (isLiveFragment(url.hash)) url.hash = ""
   url.searchParams.delete("design")
   url.searchParams.set("palette", serialize(snapshot))

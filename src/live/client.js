@@ -29,8 +29,8 @@ function store(key, value) {
   } catch { /* Use the current document's copy. */ }
 }
 
-export const readOwner = () => stored(OWNER)
-export const saveOwner = (owner) => store(OWNER, owner)
+export const readOwner = (scope = "") => stored(OWNER + scope)
+export const saveOwner = (owner, scope = "") => store(OWNER + scope, owner)
 export const readViewer = () => stored(VIEWER)
 export const saveViewer = (viewer) => store(VIEWER, viewer)
 

@@ -8,6 +8,7 @@ export const ENCODED_DESIGN_LIMIT = 4096
 
 export function designShareUrl(input, location) {
   const url = new URL(location)
+  if (/^#(?:project|library)(?:=|$)/.test(url.hash)) url.hash = ""
   if (isLiveFragment(url.hash)) url.hash = ""
   const json = JSON.stringify(sharedDesign(input))
   // HTTP URLs escape apostrophes, so count those bytes before enforcing the limit.

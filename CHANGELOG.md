@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-31 · Phase 5
+
+### Projects and collaboration
+
+Open **Projects** in the [hosted editor](https://color-scheme-generator-live.color-scheme-generator.workers.dev/) to save a design, invite collaborators or return to an earlier version.
+
+- Save designs in named projects and folders on this device or in a private cloud library. Your personal session and recent palettes stay separate.
+- Review up to 40 versions per project. Pin up to 12 milestones by naming them. Restoring a version creates a new one and keeps the discussion intact.
+- Comment on a design, section or swatch. Each swatch thread records the color and version you reviewed. Reply, resolve or reopen the thread as work progresses.
+- Invite viewers, commenters and editors with separate links. Revoke a role’s link to disconnect everyone using it. Uploaded artwork and image descriptions stay on your device.
+- Edit together in real time. Independent changes merge automatically. For conflicting edits, choose which design to keep or save a local copy.
+- Switching projects pauses the current Live Preview. Reopening the original project resumes its preview while the session is active.
+
+The link in **Sync devices** grants full access to your library. Keep it private and use **Share project** for invitations.
+
+See the [project guide](docs/phase-5.md) for setup, permissions and recovery.
+
+[Deployed source](https://github.com/jdbsevilla30/Color-Scheme-Generator-Standalone/tree/c7e71ec1dd738b2956f6eb4d7b9e4df3e018601f) · [Compare Phase 4 and Phase 5](https://github.com/jdbsevilla30/Color-Scheme-Generator-Standalone/compare/971f7f1...c7e71ec)
+
 ## 2026-12-30 · Phase 4
 
 ### Design systems and exports

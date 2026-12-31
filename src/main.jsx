@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { isLiveFragment } from "./live/fragment"
 import { readViewer, saveViewer } from "./live/client"
 import { readLiveFragment } from "./live/protocol"
+import { takeProjectRoute } from "./projects/links"
 import "./theme.css"
 import "./workspace.css"
 import "./studio.css"
@@ -26,6 +27,9 @@ if (viewer) {
   const { Viewer } = await import("./live/viewer")
   root.render(<Viewer link={viewer} />)
 } else {
-  const [{ App }, { TooltipProvider }] = await Promise.all([import("./app"), import("./components/ui/tooltip")])
-  root.render(<TooltipProvider delayDuration={350}><App /></TooltipProvider>)
+  const route = takeProjectRoute()
+  const [{ App }, { TooltipProvider }, { ProjectWorkspace }] = await Promise.all([
+    import("./app"), import("./components/ui/tooltip"), import("./projects/workspace"),
+  ])
+  root.render(<TooltipProvider delayDuration={350}><ProjectWorkspace Editor={App} route={route} /></TooltipProvider>)
 }
