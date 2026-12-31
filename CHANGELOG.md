@@ -17,6 +17,8 @@ The link in **Sync devices** grants full access to your library. Keep it private
 
 See the [project guide](docs/phase-5.md) for setup, permissions and recovery.
 
+[Deployed source](https://github.com/jdbsevilla30/Color-Scheme-Generator-Standalone/tree/c7e71ec1dd738b2956f6eb4d7b9e4df3e018601f) · [Compare Phase 4 and Phase 5](https://github.com/jdbsevilla30/Color-Scheme-Generator-Standalone/compare/971f7f1...c7e71ec)
+
 ## 2026-12-30 · Phase 4
 
 ### Design systems and exports
