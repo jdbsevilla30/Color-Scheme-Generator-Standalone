@@ -5,7 +5,9 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { SiteViewport } from "@/components/site-viewport"
 import { ARTIFACTS, applyChanges, permits, TERMINAL } from "./protocol"
-import { api, connect, liveRequest, messages } from "./client"
+import { api, connect, forgetParticipant, liveRequest, messages, participantKey } from "./client"
+import { useLiveChat } from "./use-chat"
+import { ChatDock } from "./chat"
 import { LiveStatus } from "./status"
 
 export function Viewer({ link }) {
@@ -18,6 +20,8 @@ export function Viewer({ link }) {
   const [feedback, setFeedback] = useState("")
   const [manual, setManual] = useState("")
   const connection = useRef(null)
+  const chat = useLiveChat(connection)
+  const chatInfo = chat.model.info
   const snapshot = useRef(null)
   const grant = useRef(null)
   const currentPolicy = useRef(null)
@@ -45,12 +49,14 @@ export function Viewer({ link }) {
     connectionStatus.current = next
     setStatus(next)
     if (next !== "Connected") {
+      chat.clear()
       clearResync()
       grant.current = null
       clearPolicy()
       setFeedback("")
     }
     if (TERMINAL[next] || next === "auth_required") {
+      if (["ended", "revoked", "expired"].includes(next)) forgetParticipant(link.id)
       snapshot.current = null
       setState(null)
       setPassword("")
@@ -72,7 +78,8 @@ export function Viewer({ link }) {
     connection.current = connect({
       id: link.id,
       async authorize() {
-        const { grant: capability } = await liveRequest(path + "/join", { viewer: link.viewer, password: value }, {
+        const key = await participantKey(link.id)
+        const { grant: capability } = await liveRequest(path + "/join", { viewer: link.viewer, password: value, participantKey: key }, {
           signal: AbortSignal.any([lifecycle.signal, AbortSignal.timeout(10000)]),
         })
         if (!lifecycle.signal.aborted) grant.current = capability
@@ -80,6 +87,7 @@ export function Viewer({ link }) {
       },
       onStatus: updateStatus,
       onEvent(event) {
+        chat.receive(event)
         if (event.type === "snapshot") {
           snapshot.current = { state: event.state, version: event.designVersion }
           clearResync()
@@ -164,6 +172,9 @@ export function Viewer({ link }) {
         <div>
           <h1>Live preview</h1>
           <LiveStatus status={status} />
+          {chatInfo?.access === "none" && <p className="subtle" role="status">
+            Guest {chatInfo.self.number} · {chatInfo.pending ? "Chat needs owner approval" : "Preview only"}
+          </p>}
         </div>
         <ThemeToggle />
       </header>
@@ -178,7 +189,8 @@ export function Viewer({ link }) {
         </div>
         <Button type="submit">Join session</Button>
       </form>}
-      {TERMINAL[status] && <p className="subtle">Ask the owner for a new live preview link.</p>}
+      {status === "removed" && <p className="subtle">The owner removed you from this preview. Ask them to restore access before reloading.</p>}
+      {TERMINAL[status] && status !== "removed" && <p className="subtle">Ask the owner for a new live preview link.</p>}
       {!api && !TERMINAL[status] && <p className="subtle">{messages.service_unavailable}</p>}
       {api && ["Disconnected", "capacity", "throttled"].includes(status) && <div className="live-dialog">
         {messages[status] && <p className="subtle">{messages[status]}</p>}
@@ -187,7 +199,7 @@ export function Viewer({ link }) {
       {state && <div>
         {(status !== "Connected" || resyncing) && <p className="subtle" role="status">Showing the last received preview.</p>}
         {status === "Connected" && !resyncing && !ownerOnline && <p className="subtle" role="status">Owner offline. Showing the last saved design.</p>}
-        <SiteViewport design={state} deterrents={policy} />
+        <SiteViewport design={state} deterrents={policy} chat={chat} />
       </div>}
       {policy && Object.entries(ARTIFACTS).some(([format]) => permits(policy, format)) && <section className="live-dialog" aria-label="Viewer exports">
         <div className="palette-actions">
@@ -203,5 +215,6 @@ export function Viewer({ link }) {
         </div>}
       </section>}
     </main>
+    {state && <ChatDock chat={chat} template={state.template} />}
   </TooltipProvider>
 }

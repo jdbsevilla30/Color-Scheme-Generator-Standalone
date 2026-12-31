@@ -24,6 +24,7 @@ import { addToHistory, loadHistory, saveHistory, shareUrl } from "@/lib/snapshot
 import { DEFAULT_PREVIEW, DEFAULT_TOOLS, loadSessions, newSessionId, saveSession, sessionData } from "@/lib/sessions"
 
 import { useLiveOwner } from "@/live/use-owner"
+import { ChatDock } from "@/live/chat"
 import { DESIGN_DEFAULTS } from "@/design/contract"
 import { designShareUrl, readSharedDesign } from "@/design/sharing"
 import { copyArtifact, downloadWebsite } from "@/design/browser"
@@ -654,6 +655,7 @@ export function App({ workspace }) {
       <footer className="shell site-footer">
         <a href="https://www.thecolorapi.com/">Powered by The Color API <ArrowUpRight aria-hidden="true" /></a>
       </footer>
+      {owner.session?.active && <ChatDock chat={owner.chat} template={outputDesign.template} />}
     </>
   )
 }

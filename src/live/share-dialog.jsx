@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { designShareUrl } from "@/design/sharing"
 import { FLAGS, HOUR, liveUrl } from "./protocol"
+import { CHAT_MODES } from "./chat-protocol"
 import { LiveStatus } from "./status"
 
 export function ShareDialog({ design, owner }) {
@@ -14,6 +15,7 @@ export function ShareDialog({ design, owner }) {
   const [feedback, setFeedback] = useState("")
   const [manual, setManual] = useState(null)
   const [draft, setDraft] = useState({})
+  const [chatMode, setChatMode] = useState("open")
   const [password, setPassword] = useState("")
   const [passwordAction, setPasswordAction] = useState("")
   const [duration, setDuration] = useState("")
@@ -43,6 +45,7 @@ export function ShareDialog({ design, owner }) {
 
   function values() {
     return {
+      ...(!active && { chatMode }),
       ...draft,
       ...(duration && { durationMs: Number(duration) * HOUR }),
       ...(passwordAction === "set" && { password }),
@@ -52,6 +55,7 @@ export function ShareDialog({ design, owner }) {
 
   function reset() {
     setDraft({})
+    setChatMode("open")
     setDuration("")
     setPassword("")
     setPasswordAction("")
@@ -89,6 +93,25 @@ export function ShareDialog({ design, owner }) {
           <label className="live-check"><input type="checkbox" checked={owner.enabled} disabled={!owner.available || active || owner.working} onChange={(event) => owner.setEnabled(event.target.checked)} /> Enable Live Preview</label>
           {!owner.available && <p className="subtle">Live sharing requires a configured live service.</p>}
           {owner.enabled && owner.available && <form onSubmit={submit} className="live-dialog">
+            {!active && <div className="field">
+              <label htmlFor="live-chat-mode">Session chat</label>
+              <NativeSelect id="live-chat-mode" value={chatMode} disabled={owner.working}
+                onChange={event => setChatMode(event.target.value)}>
+                {Object.entries(CHAT_MODES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </NativeSelect>
+              <p className="subtle">{chatMode === "approval"
+                ? "Guests can watch immediately. Give each guest chat access in People."
+                : chatMode === "off" ? "Share the design without chat. You can turn chat on later."
+                : "Anyone with access can read recent messages and join the conversation."}</p>
+            </div>}
+            {active && owner.chat.model.info && <div className="live-dialog">
+              <p className="subtle">Session chat · {CHAT_MODES[owner.chat.model.info.mode]}</p>
+              <Button type="button" size="compact" variant="outline" onClick={() => {
+                reset()
+                setOpen(false)
+                owner.chat.show("people")
+              }}>Manage participants</Button>
+            </div>}
             <details>
               <summary>Advanced settings</summary>
               <fieldset className="live-dialog" disabled={owner.working || (active && !canUpdate)}>

@@ -29,8 +29,8 @@ export const ARTIFACTS = {
   "palette.json": ["Palette JSON", "other"],
   "website.zip": ["Website ZIP", "html", "figma"],
 }
-export const TERMINAL = { expired: "Expired", revoked: "Revoked", ended: "Session ended", unavailable: "Link unavailable" }
-export const CLOSE = { expired: 4401, revoked: 4402, ended: 4403, unavailable: 4404, auth_required: 4405, replaced: 4406 }
+export const TERMINAL = { expired: "Expired", revoked: "Revoked", ended: "Session ended", unavailable: "Link unavailable", removed: "Removed from session" }
+export const CLOSE = { expired: 4401, revoked: 4402, ended: 4403, unavailable: 4404, auth_required: 4405, replaced: 4406, removed: 4407 }
 
 export function secret(bytes = 24) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("")

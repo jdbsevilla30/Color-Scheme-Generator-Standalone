@@ -1,4 +1,4 @@
-import { VERSION, PING, PONG, CLOSE, TERMINAL, retryDelay } from "./protocol.js"
+import { VERSION, PING, PONG, CLOSE, TERMINAL, MAX_LIFETIME, TOKEN, retryDelay, secret } from "./protocol.js"
 import { isLocalHost } from "./fragment.js"
 
 function serviceOrigin(config) {
@@ -33,6 +33,41 @@ export const readOwner = (scope = "") => stored(OWNER + scope)
 export const saveOwner = (owner, scope = "") => store(OWNER + scope, owner)
 export const readViewer = () => stored(VIEWER)
 export const saveViewer = (viewer) => store(VIEWER, viewer)
+
+// Separate from the shared link and from project accounts. Only the random
+// per-room key lives across tabs. Names, permissions and chat stay server-side.
+const GUEST = "color-scheme-live-guest-"
+export async function participantKey(id) {
+  const key = GUEST + id
+  function readOrCreate() {
+    const now = Date.now()
+    try {
+      for (const item of Object.keys(localStorage)) {
+        if (!item.startsWith(GUEST)) continue
+        const [expires, token] = (localStorage.getItem(item) ?? "").split(".")
+        if (!(Number(expires) > now) || !TOKEN.test(token)) localStorage.removeItem(item)
+        else if (item === key) return token
+      }
+      const value = secret()
+      localStorage.setItem(key, (now + MAX_LIFETIME) + "." + value)
+      return value
+    } catch {
+      const saved = stored(key)
+      const value = typeof saved === "string" && TOKEN.test(saved) ? saved : secret()
+      store(key, value)
+      return value
+    }
+  }
+  try {
+    if (navigator.locks) return await navigator.locks.request(key, readOrCreate)
+  } catch { /* Private browsing can disable origin locks. */ }
+  return readOrCreate()
+}
+
+export function forgetParticipant(id) {
+  store(GUEST + id, null)
+  try { localStorage.removeItem(GUEST + id) } catch { /* Storage may be disabled. */ }
+}
 
 export const messages = {
   ...TERMINAL,
@@ -117,7 +152,7 @@ export function connect({ id, authorize, onEvent, onStatus }) {
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
       const connection = socket = new WebSocket(url)
       deadline = setTimeout(() => failed(), 12000)
-      connection.onopen = () => send("auth", { capability })
+      connection.onopen = () => send("auth", { capability, chat: true })
       connection.onmessage = ({ data }) => {
         if (socket !== connection) return
         if (data === PONG) {
@@ -146,7 +181,7 @@ export function connect({ id, authorize, onEvent, onStatus }) {
         if (socket !== connection) return
         // Viewer terminal and ambiguous closes both go through join on reconnect, unless a terminal frame arrived.
         const reason = Object.keys(CLOSE).find((key) => CLOSE[key] === code)
-        failed(reason === "unavailable" || reason === "replaced" || reason === "auth_required" ? reason : undefined)
+        failed(["unavailable", "replaced", "auth_required", "removed"].includes(reason) ? reason : undefined)
       }
     } catch (error) {
       if (!stopped && current === generation) failed(error.code)

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased · Phase 6
+
+### Live Preview chat
+
+- Chat in a shared preview, choose a display name and see who is online. Typing indicators, unread counts and emoji reactions help you follow the conversation.
+- Pin a comment to an element on the page. Select the pin in chat to find the same element in your preview.
+- Open **Live chat → People** to give one guest **Can chat**, **Read only** or **No chat**. All three keep the live design connected. Remove a guest separately to disconnect their preview.
+- Choose **Only approved guests** to review new browsers before they can read messages, or turn chat off for the whole session. The service clears chat when the session ends, expires or is revoked.
+
+See the [Live Preview chat guide](docs/phase-6.md) for guest identity, access and retention.
+
 ## 2026-12-31 · Phase 5
 
 ### Projects and collaboration

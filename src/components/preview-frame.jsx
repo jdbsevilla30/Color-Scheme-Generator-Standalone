@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { gradientRule } from "@/design/render"
 import { gradientBackground } from "@/lib/gradients"
 
-export function PreviewFrame({ source, settings, artwork, colorCss, title, width, height: fixedHeight, gradient, colors, vision, tint, liveGradientRef, siteMode, onSiteModeChange, fullscreen = false, onEscape = undefined }) {
+export function PreviewFrame({ source, settings, artwork, colorCss, title, width, height: fixedHeight, gradient, colors, vision, tint, liveGradientRef, siteMode, onSiteModeChange, liveFrame = undefined, fullscreen = false, onEscape = undefined }) {
   const panel = useRef(null)
   const [loaded, setLoaded] = useState(null)
   // Disconnect the old body's observer before srcDoc navigation removes it.
@@ -134,7 +134,7 @@ export function PreviewFrame({ source, settings, artwork, colorCss, title, width
     <div className="site-viewport" id={fullscreen ? undefined : "website-viewport"} data-fullscreen={fullscreen} ref={panel}
       style={fullscreen ? undefined : /** @type {import("react").CSSProperties} */ ({ "--preview-width": `${width}px`, "--preview-height": `${height}px`, "--preview-scale": scale })}>
       <div className="site-viewport-stage">
-        <iframe title={title} sandbox="allow-same-origin" width={fullscreen ? undefined : width}
+        <iframe ref={liveFrame} title={title} sandbox="allow-same-origin" width={fullscreen ? undefined : width}
           height={fullscreen ? undefined : height} srcDoc={source} onLoad={prepareFrame} />
       </div>
     </div>

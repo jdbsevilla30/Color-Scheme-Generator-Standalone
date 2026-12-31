@@ -4,9 +4,10 @@ import { TEMPLATES, VIEWPORTS } from "@/design/contract"
 
 const PREVIEW_HEIGHT = 600
 
-export function SiteViewport({ design, deterrents }) {
+export function SiteViewport({ design, deterrents, chat }) {
   const viewport = useRef(null)
-  const frame = useRef(null)
+  const frame = chat.frame
+  const inspect = Boolean(deterrents?.contextMenu || deterrents?.shortcuts || chat.model.info?.people)
   const { width, height = PREVIEW_HEIGHT } = VIEWPORTS[design.viewport]
   const [available, setAvailable] = useState(width)
   const source = useMemo(() => previewDocument(design), [design])
@@ -50,14 +51,15 @@ export function SiteViewport({ design, deterrents }) {
       listen(frameDocument, "removeEventListener")
       iframe.removeEventListener("load", loaded)
     }
-  }, [deterrents])
+  }, [deterrents, inspect])
 
   return <div ref={viewport} className="site-viewport live-site-viewport" tabIndex={0} role="region" aria-label="Scrollable website preview">
     <div className="site-viewport-stage" style={{ width: width * scale, height: height * scale }}>
       <iframe
+        key={String(inspect)}
         ref={frame}
         title={TEMPLATES[design.template] + " preview"}
-        sandbox={deterrents?.contextMenu || deterrents?.shortcuts ? "allow-same-origin" : ""}
+        sandbox={inspect ? "allow-same-origin" : ""}
         referrerPolicy="no-referrer"
         width={width}
         height={height}

@@ -291,6 +291,11 @@ test("socket authentication fences old owners and rejects stale revisions", asyn
   ]))
   const [snapshot] = await messages("viewer")
   expect(Object.keys(snapshot.state.palette)).toEqual(["colors", "roles"])
+  await frame("viewer", { type: "chat_post", text: "Preview-only grant", requestId: secret() })
+  await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: "chat_error", code: "forbidden" }),
+  ]))
+  expect((await messages("viewer")).some(({ type }) => type === "chat_history" || type === "chat_info")).toBe(false)
   await frame("viewer", publish)
   await expect.poll(() => messages("viewer")).toEqual(expect.arrayContaining([
     expect.objectContaining({ type: "error", code: "invalid" }),
@@ -339,11 +344,17 @@ test("idle sessions expire through the alarm and authenticated joins receive the
   test.setTimeout(75000)
   const credentials = { id: secret(16), owner: secret(), viewer: secret() }
   const path = "/" + credentials.id
-  expect((await send(request, "", { ...credentials, state: fixture(), settings: { durationMs: 60000 } })).status()).toBe(201)
+  expect((await send(request, "", { ...credentials, state: fixture(), settings: { durationMs: 60000, chatMode: "open" } })).status()).toBe(201)
   await page.goto(liveUrl(origin, credentials))
   await expect(page.getByText("Connected", { exact: true })).toBeVisible()
+  await button(page, "Live chat").click()
+  await page.getByLabel("Chat message").fill("Temporary feedback")
+  await button(page, "Send message").click()
+  await expect(page.getByText("Temporary feedback")).toBeVisible()
   await expect(page.getByText("Expired", { exact: true })).toBeVisible({ timeout: 65000 })
   await expect(page.locator("iframe")).toHaveCount(0)
+  await expect(page.getByText("Temporary feedback")).toHaveCount(0)
+  expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith("color-scheme-live-guest-")))).toBe(false)
   const expired = await send(request, path + "/join", { viewer: credentials.viewer })
   expect(expired.status()).toBe(410)
   expect(await expired.json()).toEqual({ code: "expired" })
